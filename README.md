@@ -17,7 +17,8 @@ binary holds the server, the API and the web UI.
 ## Quick start
 
 ```sh
-make ui build          # needs Go 1.26+ and Node 22+
+mise install           # Go and Node, pinned in mise.toml
+mise run all           # or, with your own Go 1.26+ and Node 22+: make ui build
 export OVR_OIDC_ISSUER=https://idp.example.com/realms/main
 export OVR_OIDC_CLIENT_ID=open-vagrant-registry
 export OVR_OIDC_CLIENT_SECRET=...
@@ -89,6 +90,10 @@ cd ui && npm run dev                              # UI with hot reload on :5173
 ```
 
 Dex signs in `admin@example.com` / `password`.
+
+`mise tasks ls` lists the tasks in `mise.toml`: `deps`, `ui`, `build`, `all`,
+`test`, `lint`, `run` and `dev`. They do the same as the Makefile targets and
+also work on Windows without `make`.
 
 `go test ./...` runs end-to-end API tests on SQLite and a temp directory. Set
 `OVR_TEST_DATABASE_URL` and `OVR_TEST_STORAGE_URL` to run them against
