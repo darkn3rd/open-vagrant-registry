@@ -1,0 +1,190 @@
+// Command ovr runs Open Vagrant Registry.
+//
+//	ovr serve
+//	ovr admin create-service-principal -name ci [-org default-org] [-project default-project] [-role contributor]
+//	ovr admin grant -email someone@example.com -role owner [-org default-org]
+//
+// Settings come from OVR_* environment variables; see README.md.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/darkn3rd/open-vagrant-registry/internal/config"
+	"github.com/darkn3rd/open-vagrant-registry/internal/server"
+	"github.com/darkn3rd/open-vagrant-registry/internal/store"
+)
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "ovr:", err)
+		os.Exit(1)
+	}
+}
+
+func usage() error {
+	return errors.New("usage: ovr serve | ovr admin create-service-principal ... | ovr admin grant ...")
+}
+
+func run(args []string) error {
+	if len(args) == 0 {
+		return usage()
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	switch args[0] {
+	case "serve":
+		return serve(ctx, cfg)
+	case "admin":
+		if len(args) < 2 {
+			return usage()
+		}
+		switch args[1] {
+		case "create-service-principal":
+			return createSP(ctx, cfg, args[2:])
+		case "grant":
+			return grant(ctx, cfg, args[2:])
+		}
+	}
+	return usage()
+}
+
+func serve(ctx context.Context, cfg config.Config) error {
+	s, err := server.Open(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	if s.OIDC == nil {
+		slog.Warn("OIDC is not configured (OVR_OIDC_ISSUER, OVR_OIDC_CLIENT_ID): UI login is disabled; only service principal tokens work")
+	}
+	go s.Purge(ctx)
+
+	srv := &http.Server{
+		Addr:              cfg.Listen,
+		Handler:           s.Handler(),
+		ReadHeaderTimeout: 30 * time.Second,
+	}
+	errc := make(chan error, 1)
+	go func() { errc <- srv.ListenAndServe() }()
+	slog.Info("open-vagrant-registry listening", "addr", cfg.Listen, "public_url", cfg.PublicURL)
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	shutdown, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	return srv.Shutdown(shutdown)
+}
+
+// resolveOrgProject finds the organization (default: the bootstrap one)
+// and, when projectName is set, its project.
+func resolveOrgProject(ctx context.Context, s *server.Server, orgName, projectName string) (*store.Organization, *store.Project, error) {
+	org := s.BootstrapOrg
+	if orgName != "" {
+		var err error
+		if org, err = s.Store.GetOrganizationByName(ctx, orgName); err != nil {
+			return nil, nil, fmt.Errorf("organization %q: %w", orgName, err)
+		}
+	}
+	if projectName == "" {
+		return org, nil, nil
+	}
+	p, err := s.Store.GetProjectByName(ctx, org.ID, projectName)
+	if err != nil {
+		return nil, nil, fmt.Errorf("project %q: %w", projectName, err)
+	}
+	return org, p, nil
+}
+
+func createSP(ctx context.Context, cfg config.Config, args []string) error {
+	fs := flag.NewFlagSet("create-service-principal", flag.ContinueOnError)
+	name := fs.String("name", "", "service principal name (required)")
+	orgName := fs.String("org", "", "organization name (default: the bootstrap organization)")
+	projName := fs.String("project", "", "limit the principal to this project")
+	role := fs.String("role", store.RoleContributor, "admin, contributor or viewer")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *name == "" {
+		return errors.New("-name is required")
+	}
+	if !store.ValidRole(*role) || *role == store.RoleOwner {
+		return errors.New("-role must be admin, contributor or viewer")
+	}
+	cfg.OIDC = config.OIDC{} // no network calls for an admin command
+	s, err := server.Open(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	org, proj, err := resolveOrgProject(ctx, s, *orgName, *projName)
+	if err != nil {
+		return err
+	}
+	sp := &store.ServicePrincipal{OrganizationID: org.ID, Name: *name, Role: *role}
+	if proj != nil {
+		sp.ProjectID = proj.ID
+	}
+	if err := s.Store.CreateServicePrincipal(ctx, sp); err != nil {
+		return err
+	}
+	k, secret, err := s.Store.CreateServicePrincipalKey(ctx, sp.ID)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("organization_id=%s\n", org.ID)
+	if proj != nil {
+		fmt.Printf("project_id=%s\n", proj.ID)
+	}
+	fmt.Printf("HCP_CLIENT_ID=%s\nHCP_CLIENT_SECRET=%s\n", k.ClientID, secret)
+	fmt.Fprintln(os.Stderr, "The secret is shown only once.")
+	return nil
+}
+
+func grant(ctx context.Context, cfg config.Config, args []string) error {
+	fs := flag.NewFlagSet("grant", flag.ContinueOnError)
+	email := fs.String("email", "", "email of a user who has logged in (required)")
+	orgName := fs.String("org", "", "organization name (default: the bootstrap organization)")
+	role := fs.String("role", store.RoleOwner, "owner, admin, contributor or viewer")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *email == "" || !store.ValidRole(*role) {
+		return errors.New("-email and a valid -role are required")
+	}
+	cfg.OIDC = config.OIDC{}
+	s, err := server.Open(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	org, _, err := resolveOrgProject(ctx, s, *orgName, "")
+	if err != nil {
+		return err
+	}
+	u, err := s.Store.GetUserByEmail(ctx, *email)
+	if err != nil {
+		return fmt.Errorf("user %q has not logged in yet", *email)
+	}
+	if err := s.Store.SetMembership(ctx, org.ID, u.ID, *role); err != nil {
+		return err
+	}
+	fmt.Printf("%s is now %s of %s\n", u.Email, *role, org.Name)
+	return nil
+}

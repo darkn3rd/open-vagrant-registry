@@ -1,0 +1,46 @@
+# Local backends for development and tests:
+#   PostgreSQL  localhost:5432  ovr / ovr
+#   RustFS (S3) localhost:9000  (console :9001)  ovr / ovr-secret, bucket "boxes"
+#   Dex (OIDC)  localhost:5556  admin@example.com / password
+#
+#   docker compose -f deploy/dev/compose.yaml up -d
+#   . deploy/dev/env.ps1     # or: source deploy/dev/env.sh
+#   go run ./cmd/ovr serve
+name: ovr-dev
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ovr
+      POSTGRES_PASSWORD: ovr
+      POSTGRES_DB: ovr
+    ports: ["5432:5432"]
+
+  rustfs:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: ovr
+      RUSTFS_SECRET_KEY: ovr-secret
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports: ["9000:9000", "9001:9001"]
+
+  s3-init:
+    image: amazon/aws-cli:latest
+    depends_on: [rustfs]
+    environment:
+      AWS_ACCESS_KEY_ID: ovr
+      AWS_SECRET_ACCESS_KEY: ovr-secret
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        until aws --endpoint-url http://rustfs:9000 s3api list-buckets >/dev/null 2>&1; do sleep 1; done
+        aws --endpoint-url http://rustfs:9000 s3api head-bucket --bucket boxes 2>/dev/null ||
+          aws --endpoint-url http://rustfs:9000 s3 mb s3://boxes
+
+  dex:
+    image: ghcr.io/dexidp/dex:latest
+    command: dex serve /etc/dex/config.yaml
+    volumes: ["./dex.yaml:/etc/dex/config.yaml:ro"]
+    ports: ["5556:5556"]

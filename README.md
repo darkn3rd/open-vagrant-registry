@@ -1,0 +1,125 @@
+# Open Vagrant Registry
+
+A self-hosted Vagrant box registry. It implements the HCP Vagrant Box
+Registry API (2022-09-30) and the older Vagrant Cloud API, so the stock
+`vagrant` CLI and Packer publish to it and pull from it unchanged. One Go
+binary holds the server, the API and the web UI.
+
+* **Database:** SQLite (default, zero setup) or PostgreSQL.
+* **Box storage:** a local directory, S3 or anything S3-compatible (RustFS,
+  SeaweedFS, Garage, Cloudflare R2, Backblaze B2), Azure Blob Storage, or
+  Google Cloud Storage.
+* **Sign-in:** any OpenID Connect provider (Keycloak, Dex, Entra ID, Okta,
+  Google...). Automation uses service principal keys.
+* **Model:** organizations → projects → registries → boxes → versions →
+  providers → architectures, with owner / admin / contributor / viewer roles.
+
+## Quick start
+
+```sh
+make ui build          # needs Go 1.26+ and Node 22+
+export OVR_OIDC_ISSUER=https://idp.example.com/realms/main
+export OVR_OIDC_CLIENT_ID=open-vagrant-registry
+export OVR_OIDC_CLIENT_SECRET=...
+./bin/ovr serve        # http://localhost:8080
+```
+
+The first person to sign in becomes owner of `default-org`, which starts with
+a `default-project`. Without OIDC settings the server still runs, but the UI
+is read-only and only service principals can write.
+
+To try it with no identity provider at all, create a service principal from
+the command line:
+
+```sh
+./bin/ovr admin create-service-principal -name ci -role admin
+```
+
+## Using it with Vagrant
+
+Point Vagrant at the server and give it service principal credentials (create
+them in the UI under **Service principals**, or with the command above):
+
+```sh
+export VAGRANT_SERVER_URL=https://boxes.example.com
+export HCP_AUTH_URL=https://boxes.example.com
+export HCP_CLIENT_ID=...
+export HCP_CLIENT_SECRET=...
+
+vagrant cloud publish acme/debian-12 12.8.0 libvirt debian.box \
+  --architecture amd64 --default-architecture --release
+vagrant box add acme/debian-12
+```
+
+`acme` is a registry, created in the UI or through the HCP API. Public boxes
+need no credentials to download. Pulls of private boxes use the same
+`HCP_*` variables.
+
+## Configuration
+
+| Variable | Default | |
+|---|---|---|
+| `OVR_LISTEN` | `:8080` | listen address |
+| `OVR_PUBLIC_URL` | `http://localhost:8080` | external URL; used in upload, download and callback URLs |
+| `OVR_DATABASE_URL` | `sqlite://ovr.db` | or `postgres://user:pass@host/db?sslmode=...` |
+| `OVR_STORAGE_URL` | `./data/boxes` | a directory, or `s3://bucket?region=...`, `s3://bucket?endpoint=http://localhost:9000&use_path_style=true`, `azblob://container`, `gs://bucket` |
+| `OVR_STORAGE_PROXY` | `false` | send all transfers through this server instead of signed storage URLs |
+| `OVR_SIGNED_URL_TTL` | `1h` | lifetime of upload and download URLs |
+| `OVR_SECRET_KEY` | generated | signs proxied storage URLs; generated once and kept in the database when unset |
+| `OVR_OIDC_ISSUER`, `OVR_OIDC_CLIENT_ID`, `OVR_OIDC_CLIENT_SECRET` | | OIDC sign-in; redirect URI is `OVR_PUBLIC_URL/auth/callback` |
+| `OVR_OIDC_SCOPES` | `openid profile email` | |
+| `OVR_BOOTSTRAP_ORG`, `OVR_BOOTSTRAP_PROJECT` | `default-org`, `default-project` | created on first start |
+| `OVR_ACCESS_TOKEN_TTL`, `OVR_SESSION_TTL` | `1h`, `12h` | |
+
+Cloud storage credentials come from each provider's usual environment
+variables (`AWS_ACCESS_KEY_ID`, `AZURE_STORAGE_ACCOUNT`,
+`GOOGLE_APPLICATION_CREDENTIALS`, ...).
+
+With a local directory, or with `OVR_STORAGE_PROXY=true`, box files stream
+through the server. Otherwise clients upload and download straight from the
+bucket with short-lived signed URLs.
+
+## Development
+
+```sh
+docker compose -f deploy/dev/compose.yaml up -d   # PostgreSQL, RustFS, Dex
+. deploy/dev/env.sh                               # or deploy/dev/env.ps1
+go run ./cmd/ovr serve                            # API on :8080
+cd ui && npm run dev                              # UI with hot reload on :5173
+```
+
+Dex signs in `admin@example.com` / `password`.
+
+`go test ./...` runs end-to-end API tests on SQLite and a temp directory. Set
+`OVR_TEST_DATABASE_URL` and `OVR_TEST_STORAGE_URL` to run them against
+PostgreSQL and S3 as well:
+
+```sh
+OVR_TEST_DATABASE_URL='postgres://ovr:ovr@localhost:5432/ovr?sslmode=disable' \
+OVR_TEST_STORAGE_URL='s3://boxes?endpoint=http://localhost:9000&use_path_style=true&region=us-east-1' \
+AWS_ACCESS_KEY_ID=ovr AWS_SECRET_ACCESS_KEY=ovr-secret go test ./...
+```
+
+These tests pass on RustFS, SeaweedFS and Garage. The `region` in
+`OVR_STORAGE_URL` must match the region the store is configured with; Garage
+uses `garage` unless `s3_region` is set.
+
+Layout:
+
+```
+cmd/ovr               entry point and admin commands
+internal/api/hcp      HCP 2022-09-30 API
+internal/api/vagrantcloud  Vagrant Cloud v1/v2 API and box metadata
+internal/api/mgmt     organizations, projects, members, service principals
+internal/registry     registry rules shared by all APIs
+internal/store        SQL for SQLite and PostgreSQL; migrations in internal/db
+internal/storage      gocloud.dev/blob storage and signed URLs
+internal/auth         OIDC sign-in, sessions, tokens, /oauth2/token
+ui/                   React + Vite + Tailwind UI, built into internal/web/dist
+```
+
+See [docs/api.md](docs/api.md) for the API surfaces.
+
+## License
+
+MIT
