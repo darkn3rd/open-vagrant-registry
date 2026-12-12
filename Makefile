@@ -1,4 +1,4 @@
-.PHONY: all ui build test run dev clean
+.PHONY: all ui build test run dev clean doctor
 
 BIN := bin/ovr$(if $(filter Windows_NT,$(OS)),.exe,)
 
@@ -24,3 +24,7 @@ dev:
 clean:
 	rm -rf bin ui/node_modules
 	find internal/web/dist -mindepth 1 ! -name .gitkeep -delete
+
+# Check tools, packages and server settings: make doctor ARGS="-o doctor.md"
+doctor:
+	bash scripts/doctor $(ARGS)

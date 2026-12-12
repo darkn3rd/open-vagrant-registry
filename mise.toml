@@ -2,6 +2,7 @@
 #
 #   mise install       # Go and Node
 #   mise run deps      # Go modules and UI packages
+#   mise run doctor    # check this machine, with the commands that fix it
 #   mise run all       # UI, then the server binary
 [tools]
 go = "1.26.5" # keep in step with go.mod
@@ -10,6 +11,10 @@ node = "26"
 [tasks.deps]
 description = "Download Go modules and install UI packages"
 run = ["go mod download", "npm ci --prefix ui"]
+
+[tasks.doctor]
+description = "Check tools, packages and server settings; -o FILE writes a report"
+run = "bash scripts/doctor"
 
 [tasks.ui]
 description = "Build the UI into internal/web/dist"

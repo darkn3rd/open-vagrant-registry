@@ -91,9 +91,36 @@ cd ui && npm run dev                              # UI with hot reload on :5173
 
 Dex signs in `admin@example.com` / `password`.
 
-`mise tasks ls` lists the tasks in `mise.toml`: `deps`, `ui`, `build`, `all`,
-`test`, `lint`, `run` and `dev`. They do the same as the Makefile targets and
-also work on Windows without `make`.
+`mise tasks ls` lists the tasks in `mise.toml`: `deps`, `doctor`, `ui`,
+`build`, `all`, `test`, `lint`, `run` and `dev`. They do the same as the
+Makefile targets and also work on Windows without `make`.
+
+### Checking your setup
+
+```sh
+mise run doctor                 # or: scripts/doctor, make doctor
+mise run doctor -o doctor.md    # also write the report as Markdown
+```
+
+`scripts/doctor` only reads; it changes nothing. It checks:
+
+* **Tools:** Go (the version in `go.mod`), Node 22.12 or later, npm and git.
+  mise and make are optional.
+* **Project:** Go modules in the module cache, UI packages installed and
+  current, and whether the built UI and `bin/ovr` are older than their sources.
+* **Server settings:** the `OVR_*` variables in the current shell, as `ovr
+  serve` would read them. It checks durations, booleans and names, and whether
+  the listen port is free. It also connects to PostgreSQL, the S3 endpoint
+  and the OIDC provider, and checks that the issuer matches.
+* **Dev stack** and **Vagrant client** (warnings only): Docker and the
+  `deploy/dev` containers, the Vagrant version, and `VAGRANT_SERVER_URL`,
+  `HCP_AUTH_URL` and the service principal variables.
+
+The report ends with the commands that fix what it found, for this platform:
+Homebrew, apt, pacman, dnf, zypper, or winget, Chocolatey and Scoop on
+Windows (where it runs in Git Bash). The exit status is 1 when a check fails;
+warnings alone don't fail it. Run it in the shell you start the server from
+(for the dev stack, after `. deploy/dev/env.sh`).
 
 `go test ./...` runs end-to-end API tests on SQLite and a temp directory. Set
 `OVR_TEST_DATABASE_URL` and `OVR_TEST_STORAGE_URL` to run them against
