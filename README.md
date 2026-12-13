@@ -83,7 +83,8 @@ silently ignored.
 | `OVR_STORAGE_URL` | `storage.url` | `./data/boxes` | a directory, or `s3://bucket?region=...`, `s3://bucket?endpoint=http://localhost:9000&use_path_style=true`, `azblob://container`, `gs://bucket` |
 | `OVR_STORAGE_PROXY` | `storage.proxy` | `false` | send all transfers through this server instead of signed storage URLs |
 | `OVR_SIGNED_URL_TTL` | `storage.signed_url_ttl` | `1h` | lifetime of upload and download URLs |
-| `OVR_SECRET_KEY` | `secret_key` | generated | signs proxied storage URLs and the sign-in state cookie; when unset, generated once and kept unencrypted in the database |
+| `OVR_SECRET_KEY` | `secret_key` | generated | signs proxied storage URLs and the sign-in state cookie; when unset, generated once and kept in the database |
+| `OVR_SECRETS_KEEPER` | `secrets.keeper_url` | | encrypts the generated key in the database; see [The signing key](#the-signing-key) |
 | `OVR_OIDC_ISSUER`, `OVR_OIDC_CLIENT_ID`, `OVR_OIDC_CLIENT_SECRET` | `oidc.issuer`, `oidc.client_id`, `oidc.client_secret` | | OIDC sign-in; redirect URI is the public URL + `/auth/callback` |
 | `OVR_OIDC_SCOPES` | `oidc.scopes` | `openid profile email` | a list in a file; space or comma separated in a variable |
 | `OVR_OIDC_REDIRECT_URL` | `oidc.redirect_url` | | when the callback is not under the public URL |
@@ -95,6 +96,32 @@ silently ignored.
 | `OVR_METRICS_LISTEN` | `metrics.listen` | | serve `/metrics` on this address instead of the listen address, e.g. `127.0.0.1:9090` |
 
 The RUM settings (`rum.*`, `OVR_RUM_*`) are under [Monitoring](#monitoring).
+
+### The signing key
+
+Without `OVR_SECRET_KEY`, the server generates a signing key on first start
+and keeps it in the database, where anyone who can read the database could
+forge storage URLs and sign-in state. `OVR_SECRETS_KEEPER` encrypts it with a
+key kept elsewhere, through [gocloud.dev/secrets](https://gocloud.dev/howto/secrets/):
+
+| Keeper | Example | Credentials |
+|---|---|---|
+| Vault Transit | `hashivault://ovr` | `VAULT_ADDR` and `VAULT_TOKEN`; the token needs `transit/encrypt/ovr` and `transit/decrypt/ovr` |
+| AWS KMS | `awskms://alias/ovr?region=us-east-1` | the usual AWS SDK credentials |
+| Google Cloud KMS | `gcpkms://projects/P/locations/L/keyRings/R/cryptoKeys/K` | application default credentials |
+| Azure Key Vault | `azurekeyvault://NAME.vault.azure.net/keys/ovr` | the usual Azure credentials |
+| Local key | `base64key://` and 32 bytes in URL-safe base64 | none; the key is in the URL, so keep it out of the database and its backups |
+
+* Turning the keeper on encrypts the key already in the database and
+  removes the plain copy. The key itself stays the same, so signed URLs and
+  sign-ins in progress keep working.
+* Once encrypted, the server does not start without the keeper; the error
+  names the keeper it needs.
+* If the keeper key is lost, delete the `secret_key_encrypted` row from the
+  `settings` table. The server then makes a new signing key: signed URLs
+  and sign-ins in progress stop working, and nothing else is lost.
+* Service principal secrets and tokens are not affected: the database keeps
+  only their hashes.
 
 ### Settings in Consul or etcd
 
@@ -243,6 +270,13 @@ To try settings from Consul or etcd, start them too with
 (Consul on :8500, etcd on :2379). The remote tests run when
 `OVR_TEST_CONSUL_ADDR=localhost:8500` or
 `OVR_TEST_ETCD_ENDPOINTS=localhost:2379` is set.
+
+`--profile vault` starts Vault in dev mode on :8200 (token `dev-root-token`)
+for trying `OVR_SECRETS_KEEPER=hashivault://...`. Dev mode keeps its keys in
+memory, so use it with a throwaway database: after a Vault restart the
+encrypted signing key cannot be read. The Vault test runs when
+`OVR_TEST_VAULT_KEEPER=hashivault://ovr-test`, `VAULT_ADDR` and
+`VAULT_TOKEN` are set and the Transit key exists.
 
 `mise tasks ls` lists the tasks in `mise.toml`: `deps`, `doctor`, `ui`,
 `build`, `all`, `test`, `lint`, `run` and `dev`. They do the same as the

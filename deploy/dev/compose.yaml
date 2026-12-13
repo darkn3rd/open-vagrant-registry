@@ -5,6 +5,9 @@
 #   OpenObserve localhost:5080  root@example.com / Ovr-dev-pass1: server traces and UI RUM
 #   Consul      localhost:8500  and etcd localhost:2379, for remote settings; only with
 #               docker compose -f deploy/dev/compose.yaml --profile remote-config up -d
+#   Vault       localhost:8200  token dev-root-token, for an encrypted signing key; only with
+#               docker compose -f deploy/dev/compose.yaml --profile vault up -d
+#               (dev mode keeps keys in memory: they are gone after a restart)
 #
 #   docker compose -f deploy/dev/compose.yaml up -d
 #   . deploy/dev/env.ps1     # or: source deploy/dev/env.sh
@@ -73,3 +76,12 @@ services:
       - --listen-client-urls=http://0.0.0.0:2379
       - --advertise-client-urls=http://localhost:2379
     ports: ["2379:2379"]
+
+  vault:
+    image: hashicorp/vault:1.20
+    profiles: [vault]
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: dev-root-token
+      VAULT_DEV_LISTEN_ADDRESS: 0.0.0.0:8200
+    cap_add: [IPC_LOCK]
+    ports: ["8200:8200"]

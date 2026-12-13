@@ -3,8 +3,6 @@ package server
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -58,13 +56,10 @@ func Open(ctx context.Context, c config.Config) (*Server, error) {
 		s.Metrics = obs.NewMetrics(d.DB)
 	}
 
-	secret := c.SecretKey
-	if secret == "" {
-		b := make([]byte, 32)
-		rand.Read(b)
-		if secret, err = st.SetSettingIfAbsent(ctx, "secret_key", hex.EncodeToString(b)); err != nil {
-			return nil, err
-		}
+	secret, err := signingKey(ctx, st, c)
+	if err != nil {
+		d.Close()
+		return nil, err
 	}
 
 	s.Storage, err = storage.Open(ctx, storage.Options{

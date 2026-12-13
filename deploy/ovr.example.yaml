@@ -10,6 +10,13 @@ listen: ":8080"                       # OVR_LISTEN
 public_url: http://localhost:8080     # OVR_PUBLIC_URL: the address users and vagrant reach
 secret_key: ""                        # OVR_SECRET_KEY: signs storage URLs and the sign-in cookie; generated when empty
 
+secrets:
+  # OVR_SECRETS_KEEPER: encrypts the generated signing key in the database,
+  # such as hashivault://ovr (Vault Transit; VAULT_ADDR and VAULT_TOKEN),
+  # awskms://alias/ovr, gcpkms://projects/p/locations/l/keyRings/r/cryptoKeys/k,
+  # azurekeyvault://vault.vault.azure.net/keys/ovr, or base64key://<32 bytes>.
+  keeper_url: ""
+
 database:
   url: sqlite://ovr.db                # OVR_DATABASE_URL: sqlite://FILE or postgres://...
 

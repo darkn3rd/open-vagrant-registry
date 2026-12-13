@@ -750,6 +750,47 @@ check_config_file() {
   note "the checks below see only OVR_* and OTEL_* variables, not values from $file"
 }
 
+# The signing key: given, or generated and kept in the database, encrypted
+# when OVR_SECRETS_KEEPER names a gocloud.dev/secrets keeper. Never prints
+# the keeper URL, which can hold a key.
+check_signing_key() {
+  local keeper=${OVR_SECRETS_KEEPER:-} scheme addr hp
+  if [ -n "${OVR_SECRET_KEY:-}" ]; then
+    ok "OVR_SECRET_KEY is set"
+    return
+  fi
+  if [ -z "$keeper" ]; then
+    warn "the generated signing key is kept unencrypted in the database"
+    fix "export OVR_SECRETS_KEEPER=hashivault://ovr   # or awskms://, gcpkms://, azurekeyvault://, base64key://"
+    return
+  fi
+  scheme=${keeper%%://*}
+  case $scheme in
+    base64key)
+      ok "signing key encrypted with a local key (base64key://)"
+      note "keep a copy of that key, away from the database and its backups: without it the server does not start" ;;
+    hashivault)
+      addr=${VAULT_SERVER_URL:-${VAULT_ADDR:-}}
+      if [ -z "$addr" ]; then
+        fail "OVR_SECRETS_KEEPER uses Vault, but VAULT_ADDR is unset"
+        fix "export VAULT_ADDR=https://vault.example.com:8200 VAULT_TOKEN=..."
+      elif [ -z "${VAULT_SERVER_TOKEN:-${VAULT_TOKEN:-}}" ]; then
+        fail "OVR_SECRETS_KEEPER uses Vault, but VAULT_TOKEN is unset"
+        fix "export VAULT_TOKEN=<token allowed to use transit/encrypt and transit/decrypt for the key>"
+      else
+        case $addr in https://*) hp=$(url_hostport "$addr" 443) ;; *) hp=$(url_hostport "$addr" 80) ;; esac
+        if port_open "${hp%:*}" "${hp##*:}"; then ok "signing key encrypted with Vault Transit at $addr"
+        else fail "OVR_SECRETS_KEEPER uses Vault, but nothing answers at $hp"; fi
+      fi ;;
+    awskms|gcpkms|azurekeyvault)
+      ok "signing key encrypted with $scheme"
+      note "the server needs credentials for $scheme (the usual SDK variables or instance identity)" ;;
+    *)
+      fail "OVR_SECRETS_KEEPER is not a base64key://, hashivault://, awskms://, gcpkms:// or azurekeyvault:// URL"
+      fix "export OVR_SECRETS_KEEPER=hashivault://ovr" ;;
+  esac
+}
+
 check_config() {
   section "Server settings (OVR_* and OTEL_* in this shell)"
   local set_vars
@@ -785,8 +826,7 @@ check_config() {
       fix "export $n=default-$(printf '%s' "${n##*_}" | tr '[:upper:]' '[:lower:]')"
     fi
   done
-  if [ -n "${OVR_SECRET_KEY:-}" ]; then ok "OVR_SECRET_KEY is set"
-  else note "OVR_SECRET_KEY is unset: the server generates one and keeps it in the database"; fi
+  check_signing_key
 }
 
 check_dev_stack() {

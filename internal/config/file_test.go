@@ -217,3 +217,28 @@ func TestExampleFile(t *testing.T) {
 		}
 	}
 }
+
+func TestSecretsKeeperSetting(t *testing.T) {
+	clearEnv(t)
+	t.Setenv("OVR_SECRETS_KEEPER", "base64key://c2VjcmV0LWtleS1tYXRlcmlhbA==")
+	c, err := Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := strings.Join(c.Shown, "\n")
+	if strings.Contains(shown, "c2VjcmV0") || !strings.Contains(shown, "secrets.keeper_url = base64key://(hidden)") {
+		t.Errorf("keeper key shown:\n%s", shown)
+	}
+	for _, bad := range []string{"vault://ovr", "ovr-key", "file:///etc/key"} {
+		t.Setenv("OVR_SECRETS_KEEPER", bad)
+		if _, err := Load(""); err == nil {
+			t.Errorf("%s accepted", bad)
+		} else if strings.Contains(err.Error(), bad) {
+			t.Errorf("error repeats the URL, which may hold a key: %v", err)
+		}
+	}
+	t.Setenv("OVR_SECRETS_KEEPER", "hashivault://ovr")
+	if c, err = Load(""); err != nil || c.SecretsKeeper != "hashivault://ovr" {
+		t.Errorf("hashivault: %q %v", c.SecretsKeeper, err)
+	}
+}

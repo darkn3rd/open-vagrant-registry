@@ -28,6 +28,10 @@ type Config struct {
 	// SecretKey signs proxied storage URLs and the OIDC login state cookie.
 	// When empty, a key is generated once and kept in the database.
 	SecretKey string
+	// SecretsKeeper is a gocloud.dev/secrets URL, such as
+	// hashivault://ovr or awskms://alias/ovr, that encrypts the generated
+	// key in the database. Empty keeps it unencrypted.
+	SecretsKeeper string
 
 	OIDC OIDC
 
@@ -111,6 +115,7 @@ func Load(path string) (Config, error) {
 		DatabaseURL:      s.str("database.url"),
 		StorageURL:       s.str("storage.url"),
 		SecretKey:        s.str("secret_key"),
+		SecretsKeeper:    s.str("secrets.keeper_url"),
 		BootstrapOrg:     s.str("bootstrap.org"),
 		BootstrapProject: s.str("bootstrap.project"),
 		LogFormat:        strings.ToLower(s.str("log.format")),
@@ -147,6 +152,12 @@ func Load(path string) (Config, error) {
 	if c.Metrics, err = s.boolean("metrics.enabled"); err != nil {
 		return c, err
 	}
+	if c.SecretsKeeper != "" {
+		u, err := url.Parse(c.SecretsKeeper)
+		if err != nil || !keeperSchemes[u.Scheme] {
+			return c, fmt.Errorf("%s: not a base64key://, hashivault://, awskms://, gcpkms:// or azurekeyvault:// URL", label("secrets.keeper_url"))
+		}
+	}
 	if c.RUM, err = loadRUM(s); err != nil {
 		return c, err
 	}
@@ -155,6 +166,9 @@ func Load(path string) (Config, error) {
 	}
 	return c, nil
 }
+
+// keeperSchemes are the gocloud.dev/secrets drivers the server includes.
+var keeperSchemes = map[string]bool{"base64key": true, "hashivault": true, "awskms": true, "gcpkms": true, "azurekeyvault": true}
 
 // ApplyOTEL sets the OTEL_* variables from the otel section that the
 // environment does not already set, for the OpenTelemetry SDK to read.

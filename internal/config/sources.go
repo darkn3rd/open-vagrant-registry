@@ -26,6 +26,7 @@ var defaults = map[string]any{
 	"listen":                  ":8080",
 	"public_url":              "http://localhost:8080",
 	"secret_key":              "",
+	"secrets.keeper_url":      "",
 	"database.url":            "sqlite://ovr.db",
 	"storage.url":             "./data/boxes", // a path is a local directory; otherwise a gocloud.dev/blob URL
 	"storage.proxy":           false,
@@ -68,6 +69,7 @@ var envNames = map[string]string{
 	"listen":                  "OVR_LISTEN",
 	"public_url":              "OVR_PUBLIC_URL",
 	"secret_key":              "OVR_SECRET_KEY",
+	"secrets.keeper_url":      "OVR_SECRETS_KEEPER",
 	"database.url":            "OVR_DATABASE_URL",
 	"storage.url":             "OVR_STORAGE_URL",
 	"storage.proxy":           "OVR_STORAGE_PROXY",
@@ -304,6 +306,8 @@ func dump(k *koanf.Koanf) []string {
 		switch {
 		case secretKeys[key] && val != "":
 			val = "(hidden)"
+		case key == "secrets.keeper_url" && strings.HasPrefix(val, "base64key://") && val != "base64key://":
+			val = "base64key://(hidden)"
 		case strings.HasPrefix(key, "otel.") && strings.Contains(key, "header") && val != "":
 			val = "(hidden)"
 		default:

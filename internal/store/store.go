@@ -110,6 +110,12 @@ func (s *Store) GetSetting(ctx context.Context, key string) (string, error) {
 	return v, mapErr(err)
 }
 
+// DeleteSetting removes key; a missing key is not an error.
+func (s *Store) DeleteSetting(ctx context.Context, key string) error {
+	_, err := s.db.Exec(ctx, `DELETE FROM settings WHERE key = ?`, key)
+	return err
+}
+
 // SetSettingIfAbsent stores value unless key already has one, and returns
 // whichever value ends up stored.
 func (s *Store) SetSettingIfAbsent(ctx context.Context, key, value string) (string, error) {
