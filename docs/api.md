@@ -92,3 +92,6 @@ GET    /metrics     Prometheus text format; moves to OVR_METRICS_LISTEN when set
 ```
 
 Every response carries `X-Request-Id`, the caller's own when it sends one.
+
+Requests may carry a W3C `traceparent` header; the server continues that
+trace when tracing is on, and logs its trace ID either way.

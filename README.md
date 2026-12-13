@@ -112,17 +112,43 @@ bucket with short-lived signed URLs.
 
   `/metrics` needs no sign-in. On an internet-facing server, set
   `OVR_METRICS_LISTEN` to a private address so it isn't on the public port.
+* **Traces** use OpenTelemetry and the standard `OTEL_*` variables. They are
+  off until an exporter is set:
+
+  ```sh
+  export OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:4318   # OTLP over HTTP
+  export OTEL_EXPORTER_OTLP_PROTOCOL=grpc                    # optional; port 4317
+  export OTEL_TRACES_EXPORTER=console                        # or: print spans to stderr
+  ```
+
+  * Each request gets a span named after its route, such as
+    `GET /api/v2/box/{registry}/{box}`. It continues the caller's trace when
+    the request carries a W3C `traceparent` header.
+  * Inside it are spans for database queries, storage calls (uploads,
+    downloads, signed URLs, deletes) and the requests sent to the OIDC
+    provider.
+  * Log lines for a traced request carry `trace_id` and `span_id`. A caller's
+    `traceparent` is honored even with tracing off, so its trace ID still
+    appears in the logs.
+  * `/healthz`, `/readyz` and `/metrics` make no spans.
+  * Other settings follow the OpenTelemetry specification:
+    `OTEL_SERVICE_NAME` (default `open-vagrant-registry`),
+    `OTEL_RESOURCE_ATTRIBUTES`, `OTEL_EXPORTER_OTLP_HEADERS`,
+    `OTEL_TRACES_SAMPLER` and `OTEL_TRACES_SAMPLER_ARG` (default: every
+    trace, unless the caller's `traceparent` says not to sample), and
+    `OTEL_SDK_DISABLED=true` to turn everything off.
 
 ## Development
 
 ```sh
-docker compose -f deploy/dev/compose.yaml up -d   # PostgreSQL, RustFS, Dex
+docker compose -f deploy/dev/compose.yaml up -d   # PostgreSQL, RustFS, Dex, Jaeger
 . deploy/dev/env.sh                               # or deploy/dev/env.ps1
 go run ./cmd/ovr serve                            # API on :8080
 cd ui && npm run dev                              # UI with hot reload on :5173
 ```
 
-Dex signs in `admin@example.com` / `password`.
+Dex signs in `admin@example.com` / `password`. The env scripts send traces
+to Jaeger; open http://localhost:16686 to see them.
 
 `mise tasks ls` lists the tasks in `mise.toml`: `deps`, `doctor`, `ui`,
 `build`, `all`, `test`, `lint`, `run` and `dev`. They do the same as the
@@ -141,11 +167,11 @@ mise run doctor -o doctor.md    # also write the report as Markdown
   mise and make are optional.
 * **Project:** Go modules in the module cache, UI packages installed and
   current, and whether the built UI and `bin/ovr` are older than their sources.
-* **Server settings:** the `OVR_*` variables in the current shell, as `ovr
-  serve` would read them. It checks durations, booleans, names, and the log
-  and metrics settings, and whether the listen ports are free. It also
-  connects to PostgreSQL, the S3 endpoint and the OIDC provider, and checks
-  that the issuer matches.
+* **Server settings:** the `OVR_*` and `OTEL_*` variables in the current
+  shell, as `ovr serve` would read them. It checks durations, booleans,
+  names, and the log, metrics and tracing settings, and whether the listen
+  ports are free. It also connects to PostgreSQL, the S3 endpoint, the OIDC
+  provider and the trace collector, and checks that the OIDC issuer matches.
 * **Dev stack** and **Vagrant client** (warnings only): Docker and the
   `deploy/dev` containers, the Vagrant version, and `VAGRANT_SERVER_URL`,
   `HCP_AUTH_URL` and the service principal variables.
@@ -199,7 +225,7 @@ internal/registry     registry rules shared by all APIs
 internal/store        SQL for SQLite and PostgreSQL; migrations in internal/db
 internal/storage      gocloud.dev/blob storage and signed URLs
 internal/auth         OIDC sign-in, sessions, tokens, /oauth2/token
-internal/obs          logging, request IDs, panic recovery, Prometheus metrics
+internal/obs          logging, request IDs, panic recovery, metrics, tracing
 ui/                   React + Vite + Tailwind UI, built into internal/web/dist
 ```
 

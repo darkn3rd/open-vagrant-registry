@@ -432,6 +432,56 @@ check_observability() {
   fi
 }
 
+# Mirrors obs.TracingFromEnv: tracing is on when OTEL_TRACES_EXPORTER names an
+# exporter or an OTLP endpoint is set, unless OTEL_SDK_DISABLED is true.
+check_tracing() {
+  case ${OTEL_SDK_DISABLED:-false} in
+    1|t|T|TRUE|true|True) note "tracing is off (OTEL_SDK_DISABLED=$OTEL_SDK_DISABLED)"; return ;;
+    0|f|F|FALSE|false|False) ;;
+    *) fail "OTEL_SDK_DISABLED=$OTEL_SDK_DISABLED is not true or false"; fix "unset OTEL_SDK_DISABLED"; return ;;
+  esac
+  local exporter endpoint protocol hp
+  exporter=$(printf '%s' "${OTEL_TRACES_EXPORTER:-}" | tr '[:upper:]' '[:lower:]')
+  endpoint=${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-${OTEL_EXPORTER_OTLP_ENDPOINT:-}}
+  case $exporter in
+    none) note "tracing is off (OTEL_TRACES_EXPORTER=none)"; return ;;
+    '')
+      if [ -z "$endpoint" ]; then
+        note "tracing is off; set OTEL_EXPORTER_OTLP_ENDPOINT to send traces to a collector"
+        return
+      fi
+      exporter=otlp ;;
+    otlp|console) ;;
+    *)
+      fail "OTEL_TRACES_EXPORTER=$OTEL_TRACES_EXPORTER is not otlp, console or none"
+      fix "export OTEL_TRACES_EXPORTER=otlp"
+      return ;;
+  esac
+  if [ "$exporter" = console ]; then
+    ok "tracing on: spans are printed to stderr (OTEL_TRACES_EXPORTER=console)"
+    return
+  fi
+  protocol=${OTEL_EXPORTER_OTLP_TRACES_PROTOCOL:-${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}}
+  case $protocol in
+    grpc) hp=localhost:4317 ;;
+    http/protobuf) hp=localhost:4318 ;;
+    *)
+      fail "OTEL_EXPORTER_OTLP_PROTOCOL=$protocol is not grpc or http/protobuf"
+      fix "export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf"
+      return ;;
+  esac
+  if [ -n "$endpoint" ]; then
+    case $endpoint in https://*) hp=$(url_hostport "$endpoint" 443) ;; *) hp=$(url_hostport "$endpoint" 80) ;; esac
+  fi
+  if port_open "${hp%:*}" "${hp##*:}"; then
+    ok "tracing on: OTLP $protocol to ${endpoint:-$hp}"
+  else
+    warn "tracing on, but nothing answers at $hp (OTLP $protocol): spans will be dropped"
+    fix "start an OpenTelemetry collector on $hp, or export OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:${hp##*:}"
+  fi
+  [ -z "${OTEL_TRACES_SAMPLER:-}" ] || note "sampler: $OTEL_TRACES_SAMPLER${OTEL_TRACES_SAMPLER_ARG:+ ($OTEL_TRACES_SAMPLER_ARG)}"
+}
+
 check_public_url() {
   local url=${OVR_PUBLIC_URL:-http://localhost:8080} hp
   case $url in
@@ -609,11 +659,11 @@ check_oidc() {
 }
 
 check_config() {
-  section "Server settings (OVR_* in this shell)"
+  section "Server settings (OVR_* and OTEL_* in this shell)"
   local set_vars
-  set_vars=$(env | sed -n 's/^\(OVR_[A-Z_]*\)=.*/\1/p' | sort | tr '\n' ' ')
+  set_vars=$(env | sed -nE 's/^((OVR|OTEL)_[A-Z_]*)=.*/\1/p' | sort | tr '\n' ' ')
   if [ -n "$set_vars" ]; then note "set: $set_vars"
-  else note "no OVR_* variables are set: checking the defaults"; fi
+  else note "no OVR_* or OTEL_* variables are set: checking the defaults"; fi
 
   check_listen
   check_public_url
@@ -621,6 +671,7 @@ check_config() {
   check_storage
   check_oidc
   check_observability
+  check_tracing
 
   case ${OVR_STORAGE_PROXY:-} in
     ''|1|t|T|TRUE|true|True|0|f|F|FALSE|false|False) ;;
@@ -665,7 +716,7 @@ check_dev_stack() {
   fi
   local running s
   running=$(docker compose -f deploy/dev/compose.yaml ps --status running --services 2>/dev/null)
-  for s in postgres rustfs dex; do
+  for s in postgres rustfs dex jaeger; do
     if printf '%s\n' "$running" | grep -qx "$s"; then ok "$s is running"
     else warn "$s is not running"; fix "docker compose -f deploy/dev/compose.yaml up -d"; fi
   done

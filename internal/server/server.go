@@ -157,7 +157,7 @@ func (s *Server) Handler() http.Handler {
 		r.Get("/{registry}/{box}", vc.MetadataOrUI(ui))
 		r.NotFound(ui.ServeHTTP)
 	})
-	return r
+	return obs.TraceHandler(r)
 }
 
 // healthz answers as long as the process serves HTTP.

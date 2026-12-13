@@ -68,6 +68,21 @@ func run(args []string) error {
 }
 
 func serve(ctx context.Context, cfg config.Config) error {
+	tracing, stopTracing, err := obs.SetupTracing(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		flush, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := stopTracing(flush); err != nil {
+			slog.Warn("flushing traces", "err", err)
+		}
+	}()
+	if tracing.Enabled {
+		slog.Info("tracing on", "exporter", tracing.Exporter, "protocol", tracing.Protocol)
+	}
+
 	s, err := server.Open(ctx, cfg)
 	if err != nil {
 		return err

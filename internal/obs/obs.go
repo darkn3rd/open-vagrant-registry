@@ -84,14 +84,20 @@ func Recover(next http.Handler) http.Handler {
 			if rv == http.ErrAbortHandler {
 				panic(rv)
 			}
-			slog.Error("panic", "request_id", middleware.GetReqID(r.Context()), "method", r.Method, "path", r.URL.Path,
-				"err", fmt.Sprint(rv), "stack", string(debug.Stack()))
+			slog.Error("panic", append(RequestAttrs(r), "method", r.Method, "path", r.URL.Path,
+				"err", fmt.Sprint(rv), "stack", string(debug.Stack()))...)
 			if r.Header.Get("Connection") != "Upgrade" {
 				w.WriteHeader(http.StatusInternalServerError)
 			}
 		}()
 		next.ServeHTTP(w, r)
 	})
+}
+
+// RequestAttrs are the request ID and, when the request is part of a trace,
+// the trace and span IDs, as slog key-value pairs.
+func RequestAttrs(r *http.Request) []any {
+	return logIDs(r.Context(), middleware.GetReqID(r.Context()))
 }
 
 // quiet paths are probed often; their requests are logged at debug level.
@@ -167,13 +173,14 @@ func (m *Metrics) Middleware(next http.Handler) http.Handler {
 		}
 		// The query string is left out: signed storage URLs carry their
 		// signature there.
-		slog.Log(r.Context(), level, "http", "request_id", middleware.GetReqID(r.Context()), "method", r.Method, "path", r.URL.Path,
-			"status", status, "bytes", ww.BytesWritten(), "duration_ms", float64(dur.Microseconds())/1000, "remote", r.RemoteAddr)
+		slog.Log(r.Context(), level, "http", append(RequestAttrs(r), "method", r.Method, "path", r.URL.Path,
+			"status", status, "bytes", ww.BytesWritten(), "duration_ms", float64(dur.Microseconds())/1000, "remote", r.RemoteAddr)...)
 
+		route, method := routeOf(r), methodLabel(r.Method)
+		nameSpan(r, route)
 		if m == nil {
 			return
 		}
-		route, method := routeOf(r), methodLabel(r.Method)
 		m.requests.WithLabelValues(method, route, strconv.Itoa(status)).Inc()
 		m.duration.WithLabelValues(method, route).Observe(dur.Seconds())
 		if body.n > 0 {

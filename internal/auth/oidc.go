@@ -17,6 +17,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/darkn3rd/open-vagrant-registry/internal/config"
+	"github.com/darkn3rd/open-vagrant-registry/internal/obs"
 	"github.com/darkn3rd/open-vagrant-registry/internal/store"
 )
 
@@ -26,6 +27,7 @@ const stateCookie = "ovr_oidc"
 // verified identities into users.
 type OIDC struct {
 	store    *store.Store
+	client   *http.Client
 	provider *oidc.Provider
 	verifier *oidc.IDTokenVerifier
 	oauth    oauth2.Config
@@ -38,7 +40,10 @@ type OIDC struct {
 }
 
 func NewOIDC(ctx context.Context, st *store.Store, c config.Config, secret []byte) (*OIDC, error) {
-	p, err := oidc.NewProvider(ctx, c.OIDC.Issuer)
+	// Discovery, key fetches and the code exchange go through a client that
+	// traces its requests.
+	client := &http.Client{Transport: obs.TraceTransport(nil), Timeout: 30 * time.Second}
+	p, err := oidc.NewProvider(oidc.ClientContext(ctx, client), c.OIDC.Issuer)
 	if err != nil {
 		return nil, fmt.Errorf("oidc discovery for %s: %w", c.OIDC.Issuer, err)
 	}
@@ -48,6 +53,7 @@ func NewOIDC(ctx context.Context, st *store.Store, c config.Config, secret []byt
 	}
 	return &OIDC{
 		store:    st,
+		client:   client,
 		provider: p,
 		verifier: p.Verifier(&oidc.Config{ClientID: c.OIDC.ClientID}),
 		oauth: oauth2.Config{
@@ -108,7 +114,7 @@ func (o *OIDC) Callback(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "login failed: "+e+" "+r.URL.Query().Get("error_description"), http.StatusUnauthorized)
 		return
 	}
-	tok, err := o.oauth.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(st.Verifier))
+	tok, err := o.oauth.Exchange(context.WithValue(ctx, oauth2.HTTPClient, o.client), r.URL.Query().Get("code"), oauth2.VerifierOption(st.Verifier))
 	if err != nil {
 		slog.Warn("oidc code exchange failed", "err", err)
 		http.Error(w, "login failed", http.StatusUnauthorized)

@@ -14,8 +14,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/XSAM/otelsql"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 	_ "modernc.org/sqlite"
 )
 
@@ -37,8 +40,8 @@ type DB struct {
 // Open accepts sqlite://path, sqlite::memory:, postgres:// or postgresql://.
 func Open(url string) (*DB, error) {
 	var (
-		driver, dsn string
-		dialect     Dialect
+		drv, dsn string
+		dialect  Dialect
 	)
 	switch {
 	case strings.HasPrefix(url, "sqlite://"), strings.HasPrefix(url, "sqlite:"):
@@ -47,14 +50,27 @@ func Open(url string) (*DB, error) {
 		if strings.Contains(path, "?") {
 			sep = "&"
 		}
-		driver, dialect = "sqlite", SQLite
+		drv, dialect = "sqlite", SQLite
 		dsn = path + sep + "_pragma=foreign_keys(1)&_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)"
 	case strings.HasPrefix(url, "postgres://"), strings.HasPrefix(url, "postgresql://"):
-		driver, dsn, dialect = "pgx", url, Postgres
+		drv, dsn, dialect = "pgx", url, Postgres
 	default:
 		return nil, fmt.Errorf("unsupported database URL %q (want sqlite:// or postgres://)", url)
 	}
-	sqldb, err := sql.Open(driver, dsn)
+	system := map[Dialect]string{SQLite: "sqlite", Postgres: "postgresql"}[dialect]
+	sqldb, err := otelsql.Open(drv, dsn,
+		otelsql.WithAttributes(attribute.String("db.system.name", system)),
+		otelsql.WithSpanOptions(otelsql.SpanOptions{
+			OmitConnResetSession: true,
+			OmitConnPrepare:      true,
+			OmitConnectorConnect: true,
+			OmitRows:             true,
+			// Only queries made while serving a traced request get spans;
+			// startup, migrations and the token purge would start new traces.
+			SpanFilter: func(ctx context.Context, _ otelsql.Method, _ string, _ []driver.NamedValue) bool {
+				return trace.SpanContextFromContext(ctx).IsValid()
+			},
+		}))
 	if err != nil {
 		return nil, err
 	}
