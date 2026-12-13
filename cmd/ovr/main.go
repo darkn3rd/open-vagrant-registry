@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/darkn3rd/open-vagrant-registry/internal/config"
+	"github.com/darkn3rd/open-vagrant-registry/internal/obs"
 	"github.com/darkn3rd/open-vagrant-registry/internal/server"
 	"github.com/darkn3rd/open-vagrant-registry/internal/store"
 )
@@ -41,6 +42,9 @@ func run(args []string) error {
 	}
 	cfg, err := config.Load()
 	if err != nil {
+		return err
+	}
+	if err := obs.SetupLogging(cfg.LogFormat, cfg.LogLevel); err != nil {
 		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -79,17 +83,33 @@ func serve(ctx context.Context, cfg config.Config) error {
 		Handler:           s.Handler(),
 		ReadHeaderTimeout: 30 * time.Second,
 	}
-	errc := make(chan error, 1)
+	servers := []*http.Server{srv}
+	errc := make(chan error, 2)
 	go func() { errc <- srv.ListenAndServe() }()
 	slog.Info("open-vagrant-registry listening", "addr", cfg.Listen, "public_url", cfg.PublicURL)
+
+	if s.Metrics != nil && cfg.MetricsListen != "" {
+		mux := http.NewServeMux()
+		mux.Handle("/metrics", s.Metrics.Handler())
+		msrv := &http.Server{Addr: cfg.MetricsListen, Handler: mux, ReadHeaderTimeout: 30 * time.Second}
+		servers = append(servers, msrv)
+		go func() { errc <- msrv.ListenAndServe() }()
+		slog.Info("metrics listening", "addr", cfg.MetricsListen, "path", "/metrics")
+	}
+
+	var serveErr error
 	select {
-	case err := <-errc:
-		return err
+	case serveErr = <-errc:
 	case <-ctx.Done():
 	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	return srv.Shutdown(shutdown)
+	for _, hs := range servers {
+		if err := hs.Shutdown(shutdown); err != nil && serveErr == nil {
+			serveErr = err
+		}
+	}
+	return serveErr
 }
 
 // resolveOrgProject finds the organization (default: the bootstrap one)

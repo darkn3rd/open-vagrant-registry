@@ -42,6 +42,7 @@ func newEnv(t *testing.T, proxy bool) *env {
 		BootstrapProject: "default-project",
 		AccessTokenTTL:   time.Hour,
 		SessionTTL:       time.Hour,
+		Metrics:          true,
 	}
 	s, err := Open(context.Background(), cfg)
 	if err != nil {

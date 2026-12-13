@@ -82,6 +82,15 @@ func Open(ctx context.Context, o Options) (*Storage, error) {
 
 func (s *Storage) Close() error { return s.bucket.Close() }
 
+// Ready reports whether the bucket can be reached.
+func (s *Storage) Ready(ctx context.Context) error {
+	ok, err := s.bucket.IsAccessible(ctx)
+	if err == nil && !ok {
+		err = errors.New("bucket does not exist or is not accessible")
+	}
+	return err
+}
+
 // ObjectKey is the key for a new upload. The prefix mirrors the registry
 // tree so that deleting any node can delete its files by prefix.
 func ObjectKey(prefix, archID string) string {

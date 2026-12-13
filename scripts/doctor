@@ -388,6 +388,50 @@ check_listen() {
   fi
 }
 
+check_observability() {
+  case $(printf '%s' "${OVR_LOG_FORMAT:-text}" | tr '[:upper:]' '[:lower:]') in
+    text|json) ok "log format ${OVR_LOG_FORMAT:-text}" ;;
+    *) fail "OVR_LOG_FORMAT=$OVR_LOG_FORMAT is not text or json"; fix "export OVR_LOG_FORMAT=json" ;;
+  esac
+  case $(printf '%s' "${OVR_LOG_LEVEL:-info}" | tr '[:upper:]' '[:lower:]') in
+    debug|info|warn|error) ok "log level ${OVR_LOG_LEVEL:-info}" ;;
+    *) fail "OVR_LOG_LEVEL=$OVR_LOG_LEVEL is not debug, info, warn or error"; fix "export OVR_LOG_LEVEL=info" ;;
+  esac
+
+  case ${OVR_METRICS:-true} in
+    0|f|F|FALSE|false|False) note "metrics are off (OVR_METRICS=$OVR_METRICS)"; return ;;
+    1|t|T|TRUE|true|True) ;;
+    *) fail "OVR_METRICS=$OVR_METRICS is not true or false"; fix "export OVR_METRICS=true"; return ;;
+  esac
+  local listen=${OVR_METRICS_LISTEN:-} host port
+  if [ -z "$listen" ]; then
+    note "metrics are served on ${OVR_LISTEN:-:8080}/metrics; set OVR_METRICS_LISTEN to keep them off the public port"
+    return
+  fi
+  port=${listen##*:} host=${listen%:*}
+  case $port in ''|*[!0-9]*)
+    fail "OVR_METRICS_LISTEN=$listen is not host:port or :port"
+    fix "export OVR_METRICS_LISTEN=127.0.0.1:9090"
+    return ;;
+  esac
+  if [ "$listen" = "${OVR_LISTEN:-:8080}" ]; then
+    fail "OVR_METRICS_LISTEN is the same address as OVR_LISTEN"
+    fix "export OVR_METRICS_LISTEN=127.0.0.1:9090"
+    return
+  fi
+  [ -n "$host" ] && [ "$host" != 0.0.0.0 ] || host=127.0.0.1
+  if port_open "$host" "$port"; then
+    if have curl && curl -fsS --max-time 3 "http://$host:$port/metrics" 2>/dev/null | grep -q '^ovr_http_requests_total'; then
+      ok "open-vagrant-registry metrics are already served on $listen"
+    else
+      warn "something else is listening on $listen: ovr serve will fail to start"
+      fix "export OVR_METRICS_LISTEN=127.0.0.1:9091   # or stop what is using port $port"
+    fi
+  else
+    ok "metrics address $listen is free"
+  fi
+}
+
 check_public_url() {
   local url=${OVR_PUBLIC_URL:-http://localhost:8080} hp
   case $url in
@@ -576,6 +620,7 @@ check_config() {
   check_database
   check_storage
   check_oidc
+  check_observability
 
   case ${OVR_STORAGE_PROXY:-} in
     ''|1|t|T|TRUE|true|True|0|f|F|FALSE|false|False) ;;

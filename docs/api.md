@@ -80,3 +80,15 @@ GET    /organizations/{org}/service-principals/{id}/keys   POST   DELETE /keys/{
 Roles: `owner` > `admin` > `contributor` > `viewer`. Viewers read private
 boxes; contributors publish; admins manage registries, projects, members and
 service principals; only owners grant ownership.
+
+## Operations
+
+No token needed. See [Monitoring](../README.md#monitoring) in the README.
+
+```
+GET    /healthz     200 "ok" while the process serves HTTP
+GET    /readyz      200 or 503 {status, checks: {database, storage}}
+GET    /metrics     Prometheus text format; moves to OVR_METRICS_LISTEN when set
+```
+
+Every response carries `X-Request-Id`, the caller's own when it sends one.

@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/go-chi/chi/v5/middleware"
+
 	"github.com/darkn3rd/open-vagrant-registry/internal/registry"
 )
 
@@ -47,7 +49,7 @@ func HTTPStatus(r *http.Request, err error) (int, string) {
 		registry.CodePrecondition:    http.StatusPreconditionFailed,
 	}[code]
 	if status == 0 {
-		slog.Error("request failed", "method", r.Method, "path", r.URL.Path, "err", err)
+		slog.Error("request failed", "request_id", middleware.GetReqID(r.Context()), "method", r.Method, "path", r.URL.Path, "err", err)
 		return http.StatusInternalServerError, "internal error"
 	}
 	return status, err.Error()

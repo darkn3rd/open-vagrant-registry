@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -20,6 +21,7 @@ import (
 	"github.com/darkn3rd/open-vagrant-registry/internal/auth"
 	"github.com/darkn3rd/open-vagrant-registry/internal/config"
 	"github.com/darkn3rd/open-vagrant-registry/internal/db"
+	"github.com/darkn3rd/open-vagrant-registry/internal/obs"
 	"github.com/darkn3rd/open-vagrant-registry/internal/registry"
 	"github.com/darkn3rd/open-vagrant-registry/internal/storage"
 	"github.com/darkn3rd/open-vagrant-registry/internal/store"
@@ -33,6 +35,8 @@ type Server struct {
 	Storage *storage.Storage
 	Service *registry.Service
 	OIDC    *auth.OIDC
+	// Metrics is nil when OVR_METRICS is false.
+	Metrics *obs.Metrics
 	// BootstrapOrg and BootstrapProject exist from first start.
 	BootstrapOrg     *store.Organization
 	BootstrapProject *store.Project
@@ -50,6 +54,9 @@ func Open(ctx context.Context, c config.Config) (*Server, error) {
 	}
 	st := store.New(d)
 	s := &Server{Config: c, DB: d, Store: st}
+	if c.Metrics {
+		s.Metrics = obs.NewMetrics(d.DB)
+	}
 
 	secret := c.SecretKey
 	if secret == "" {
@@ -114,8 +121,13 @@ func (s *Server) Close() {
 func (s *Server) Handler() http.Handler {
 	r := chi.NewRouter()
 	// Vagrant sends HEAD before fetching metadata and box files.
-	r.Use(middleware.RealIP, middleware.RequestID, middleware.Recoverer, middleware.GetHead)
-	r.Use(requestLog)
+	r.Use(middleware.RealIP, obs.RequestID, s.Metrics.Middleware, obs.Recover, middleware.GetHead)
+
+	r.Get("/healthz", healthz)
+	r.Get("/readyz", s.readyz)
+	if s.Metrics != nil && s.Config.MetricsListen == "" {
+		r.Handle("/metrics", s.Metrics.Handler())
+	}
 
 	// Storage URLs are self-authorizing; keep them outside auth.
 	r.Handle(storage.ProxyPrefix+"*", s.Storage)
@@ -148,13 +160,31 @@ func (s *Server) Handler() http.Handler {
 	return r
 }
 
-func requestLog(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
-		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
-		next.ServeHTTP(ww, r)
-		slog.Info("http", "method", r.Method, "path", r.URL.Path, "status", ww.Status(), "bytes", ww.BytesWritten(), "dur", time.Since(start).Round(time.Millisecond))
-	})
+// healthz answers as long as the process serves HTTP.
+func healthz(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Write([]byte("ok\n"))
+}
+
+// readyz checks that the database and the storage bucket answer. Errors are
+// logged, not returned: they can name hosts and buckets.
+func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	checks := map[string]string{"database": "ok", "storage": "ok"}
+	status := http.StatusOK
+	if err := s.DB.PingContext(ctx); err != nil {
+		slog.Warn("readyz: database", "err", err)
+		checks["database"], status = "unavailable", http.StatusServiceUnavailable
+	}
+	if err := s.Storage.Ready(ctx); err != nil {
+		slog.Warn("readyz: storage", "err", err)
+		checks["storage"], status = "unavailable", http.StatusServiceUnavailable
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]any{"status": map[bool]string{true: "ok", false: "unavailable"}[status == http.StatusOK], "checks": checks})
 }
 
 // Purge removes expired tokens periodically until ctx ends.

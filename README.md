@@ -71,6 +71,10 @@ need no credentials to download. Pulls of private boxes use the same
 | `OVR_OIDC_SCOPES` | `openid profile email` | |
 | `OVR_BOOTSTRAP_ORG`, `OVR_BOOTSTRAP_PROJECT` | `default-org`, `default-project` | created on first start |
 | `OVR_ACCESS_TOKEN_TTL`, `OVR_SESSION_TTL` | `1h`, `12h` | |
+| `OVR_LOG_FORMAT` | `text` | `text` or `json` |
+| `OVR_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
+| `OVR_METRICS` | `true` | serve Prometheus metrics on `/metrics` |
+| `OVR_METRICS_LISTEN` | | serve `/metrics` on this address instead of `OVR_LISTEN`, e.g. `127.0.0.1:9090` |
 
 Cloud storage credentials come from each provider's usual environment
 variables (`AWS_ACCESS_KEY_ID`, `AZURE_STORAGE_ACCOUNT`,
@@ -79,6 +83,35 @@ variables (`AWS_ACCESS_KEY_ID`, `AZURE_STORAGE_ACCOUNT`,
 With a local directory, or with `OVR_STORAGE_PROXY=true`, box files stream
 through the server. Otherwise clients upload and download straight from the
 bucket with short-lived signed URLs.
+
+## Monitoring
+
+* **Logs** go to stderr, one line per request plus errors and warnings. Set
+  `OVR_LOG_FORMAT=json` for log collectors. Request lines carry the method,
+  path, status, bytes, `duration_ms`, client address and request ID. They
+  leave out the query string, where signed storage URLs keep their signature.
+  Requests to `/healthz`, `/readyz` and `/metrics` are logged only at `debug`
+  level.
+* **Request IDs:** every response has an `X-Request-Id` header. A caller can
+  send its own (up to 128 printable characters); otherwise the server makes
+  one. Log lines and panic reports for the request include it.
+* **`/healthz`** answers `ok` while the process serves HTTP. Use it for
+  liveness checks.
+* **`/readyz`** checks that the database and the storage bucket answer, and
+  returns 503 when either does not. Use it for readiness checks and load
+  balancers. The reason is logged, not returned.
+* **`/metrics`** serves Prometheus metrics:
+  * `ovr_http_requests_total` and `ovr_http_request_duration_seconds`, by
+    method, route pattern and status code. Routes are patterns such as
+    `/api/v2/box/{registry}/{box}`; pages only the UI serves are `ui`.
+  * `ovr_http_request_bytes_total` and `ovr_http_response_bytes_total`, by
+    route. The `/_storage/*` route counts box uploads and downloads that go
+    through the server. Transfers that use signed bucket URLs never reach it.
+  * Go runtime (`go_*`), process (`process_*`) and database pool
+    (`go_sql_*`) metrics.
+
+  `/metrics` needs no sign-in. On an internet-facing server, set
+  `OVR_METRICS_LISTEN` to a private address so it isn't on the public port.
 
 ## Development
 
@@ -109,9 +142,10 @@ mise run doctor -o doctor.md    # also write the report as Markdown
 * **Project:** Go modules in the module cache, UI packages installed and
   current, and whether the built UI and `bin/ovr` are older than their sources.
 * **Server settings:** the `OVR_*` variables in the current shell, as `ovr
-  serve` would read them. It checks durations, booleans and names, and whether
-  the listen port is free. It also connects to PostgreSQL, the S3 endpoint
-  and the OIDC provider, and checks that the issuer matches.
+  serve` would read them. It checks durations, booleans, names, and the log
+  and metrics settings, and whether the listen ports are free. It also
+  connects to PostgreSQL, the S3 endpoint and the OIDC provider, and checks
+  that the issuer matches.
 * **Dev stack** and **Vagrant client** (warnings only): Docker and the
   `deploy/dev` containers, the Vagrant version, and `VAGRANT_SERVER_URL`,
   `HCP_AUTH_URL` and the service principal variables.
@@ -165,6 +199,7 @@ internal/registry     registry rules shared by all APIs
 internal/store        SQL for SQLite and PostgreSQL; migrations in internal/db
 internal/storage      gocloud.dev/blob storage and signed URLs
 internal/auth         OIDC sign-in, sessions, tokens, /oauth2/token
+internal/obs          logging, request IDs, panic recovery, Prometheus metrics
 ui/                   React + Vite + Tailwind UI, built into internal/web/dist
 ```
 

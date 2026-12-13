@@ -3,6 +3,7 @@ package config
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"strconv"
 	"strings"
@@ -33,6 +34,15 @@ type Config struct {
 
 	AccessTokenTTL time.Duration
 	SessionTTL     time.Duration
+
+	// LogFormat is text or json.
+	LogFormat string
+	LogLevel  slog.Level
+
+	// Metrics serves Prometheus metrics on /metrics: on MetricsListen when
+	// set, else on Listen.
+	Metrics       bool
+	MetricsListen string
 }
 
 type OIDC struct {
@@ -57,6 +67,8 @@ func Load() (Config, error) {
 		SecretKey:        os.Getenv("OVR_SECRET_KEY"),
 		BootstrapOrg:     env("OVR_BOOTSTRAP_ORG", "default-org"),
 		BootstrapProject: env("OVR_BOOTSTRAP_PROJECT", "default-project"),
+		LogFormat:        strings.ToLower(env("OVR_LOG_FORMAT", "text")),
+		MetricsListen:    os.Getenv("OVR_METRICS_LISTEN"),
 		OIDC: OIDC{
 			Issuer:       os.Getenv("OVR_OIDC_ISSUER"),
 			ClientID:     os.Getenv("OVR_OIDC_CLIENT_ID"),
@@ -76,6 +88,15 @@ func Load() (Config, error) {
 		return c, err
 	}
 	if c.SessionTTL, err = envDuration("OVR_SESSION_TTL", 12*time.Hour); err != nil {
+		return c, err
+	}
+	if c.LogFormat != "text" && c.LogFormat != "json" {
+		return c, fmt.Errorf("OVR_LOG_FORMAT: %q is not text or json", c.LogFormat)
+	}
+	if err := c.LogLevel.UnmarshalText([]byte(env("OVR_LOG_LEVEL", "info"))); err != nil {
+		return c, fmt.Errorf("OVR_LOG_LEVEL: %q is not debug, info, warn or error", os.Getenv("OVR_LOG_LEVEL"))
+	}
+	if c.Metrics, err = envBool("OVR_METRICS", true); err != nil {
 		return c, err
 	}
 	if c.OIDC.RedirectURL == "" {
