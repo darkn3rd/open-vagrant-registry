@@ -210,6 +210,7 @@ function Credentials({ k, onClose }: { k?: SPKey; onClose: () => void }) {
       <Alert tone="warning" title={t('servicePrincipals.credentials.warnTitle')}>{t('servicePrincipals.credentials.warnBody')}</Alert>
       {k && (
         <CodeBlock
+          secret
           code={`export VAGRANT_SERVER_URL=${origin}\nexport HCP_AUTH_URL=${origin}\nexport HCP_CLIENT_ID=${k.client_id}\nexport HCP_CLIENT_SECRET=${k.client_secret}\n# ${t('servicePrincipals.credentials.comment', { org: s.org?.id, project: s.project?.id })}`}
         />
       )}

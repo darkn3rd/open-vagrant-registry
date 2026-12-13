@@ -153,11 +153,33 @@ func (s *Server) Handler() http.Handler {
 		vc.DownloadRoutes(r)
 		// `vagrant box add org/box` also tries {server}/{org}/{box}; the UI
 		// owns every other path.
-		ui := web.Handler()
+		ui := web.Handler(s.webOptions())
 		r.Get("/{registry}/{box}", vc.MetadataOrUI(ui))
 		r.NotFound(ui.ServeHTTP)
 	})
 	return obs.TraceHandler(r)
+}
+
+// webOptions passes the RUM settings to the UI.
+func (s *Server) webOptions() web.Options {
+	c := s.Config.RUM
+	if !c.Enabled() {
+		return web.Options{}
+	}
+	r := &web.RUM{
+		Provider:          c.Provider,
+		URL:               c.URL,
+		ClientToken:       c.ClientToken,
+		ApplicationID:     c.ApplicationID,
+		Service:           obs.ServiceName + "-ui",
+		Env:               c.Env,
+		Version:           web.Version(),
+		SessionSampleRate: c.SessionSampleRate,
+	}
+	if c.Provider == "openobserve" {
+		r.Org, r.ReplaySampleRate, r.Privacy = c.Org, c.ReplaySampleRate, c.Privacy
+	}
+	return web.Options{RUM: r}
 }
 
 // healthz answers as long as the process serves HTTP.

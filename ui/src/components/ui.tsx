@@ -239,9 +239,10 @@ export function CopyButton({ text, className }: { text: string; className?: stri
   )
 }
 
-export function CodeBlock({ code }: { code: string }) {
+/** secret keeps the text out of session replays. */
+export function CodeBlock({ code, secret }: { code: string; secret?: boolean }) {
   return (
-    <div className="relative rounded-md bg-ink">
+    <div className="relative rounded-md bg-ink" data-o2-privacy={secret ? 'hidden' : undefined}>
       <pre className="overflow-x-auto p-4 pr-14 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-zinc-100">{code}</pre>
       <CopyButton text={code} className="absolute top-3 right-3" />
     </div>

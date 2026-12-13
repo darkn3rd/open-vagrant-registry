@@ -482,6 +482,72 @@ check_tracing() {
   [ -z "${OTEL_TRACES_SAMPLER:-}" ] || note "sampler: $OTEL_TRACES_SAMPLER${OTEL_TRACES_SAMPLER_ARG:+ ($OTEL_TRACES_SAMPLER_ARG)}"
 }
 
+# Mirrors config.loadRUM, then checks that a browser on OVR_PUBLIC_URL may
+# send to OVR_RUM_URL. Never prints the client token.
+check_rum() {
+  local provider url origin hp v code allow
+  provider=$(printf '%s' "${OVR_RUM_PROVIDER:-}" | tr '[:upper:]' '[:lower:]')
+  for v in OVR_RUM_SESSION_SAMPLE_RATE OVR_RUM_REPLAY_SAMPLE_RATE; do
+    [ -n "${!v:-}" ] || continue
+    if ! awk -v x="${!v}" 'BEGIN { exit !(x ~ /^[0-9]+([.][0-9]+)?$/ && x <= 100) }'; then
+      fail "$v=${!v} is not a percentage from 0 to 100"
+      fix "export $v=100"
+    fi
+  done
+  case $(printf '%s' "${OVR_RUM_PRIVACY:-mask-user-input}" | tr '[:upper:]' '[:lower:]') in
+    allow|mask-user-input|mask) ;;
+    *) fail "OVR_RUM_PRIVACY=$OVR_RUM_PRIVACY is not allow, mask-user-input or mask"; fix "export OVR_RUM_PRIVACY=mask-user-input" ;;
+  esac
+  case $provider in
+    ''|none) note "UI monitoring (RUM) is off; set OVR_RUM_PROVIDER to openobserve, faro or otel"; return ;;
+    openobserve|faro|otel) ;;
+    *)
+      fail "OVR_RUM_PROVIDER=$OVR_RUM_PROVIDER is not openobserve, faro, otel or none"
+      fix "export OVR_RUM_PROVIDER=openobserve"
+      return ;;
+  esac
+  url=${OVR_RUM_URL:-}
+  case $url in
+    http://*|https://*) ;;
+    '') fail "OVR_RUM_URL is unset; OVR_RUM_PROVIDER=$provider needs it"; fix "export OVR_RUM_URL=https://rum.example.com"; return ;;
+    *) fail "OVR_RUM_URL=$url is not an http or https URL"; return ;;
+  esac
+  if [ "$provider" = openobserve ] && [ -z "${OVR_RUM_CLIENT_TOKEN:-}" ]; then
+    fail "OVR_RUM_CLIENT_TOKEN is unset; OpenObserve needs its RUM token (Data sources > Real User Monitoring), not the ingestion passcode"
+    fix "export OVR_RUM_CLIENT_TOKEN=<RUM token from OpenObserve>"
+    return
+  fi
+  case $url in https://*) hp=$(url_hostport "$url" 443) ;; *) hp=$(url_hostport "$url" 80) ;; esac
+  if ! port_open "${hp%:*}" "${hp##*:}"; then
+    warn "UI monitoring ($provider) is on, but nothing answers at $hp: browsers will drop the data"
+    return
+  fi
+  # The SDK posts across origins: the receiver has to allow this one.
+  origin=${OVR_PUBLIC_URL:-http://localhost:8080}
+  origin=$(printf '%s' "$origin" | sed -E 's#^(https?://[^/]+).*#\1#')
+  [ "$provider" != openobserve ] || url="${url%/}/rum/v1/${OVR_RUM_ORG:-default}/rum"
+  if have curl; then
+    allow=$(curl -s -o /dev/null -D - -m 5 -X OPTIONS -H "Origin: $origin" -H 'Access-Control-Request-Method: POST' \
+      -H 'Access-Control-Request-Headers: content-type' "$url" 2>/dev/null |
+      tr -d '\r' | sed -n 's/^[Aa]ccess-[Cc]ontrol-[Aa]llow-[Oo]rigin: *//p' | head -1)
+    if [ "$allow" = '*' ] || [ "$allow" = "$origin" ]; then
+      ok "UI monitoring on: $provider at ${OVR_RUM_URL%/} accepts browsers from $origin"
+    else
+      warn "UI monitoring on, but $url does not allow requests from $origin (CORS): browsers will drop the data"
+      case $provider in
+        openobserve) fix "start OpenObserve with ZO_CORS_ALLOWED_ORIGINS=$origin" ;;
+        *) fix "allow the origin $origin in the CORS settings of the $provider receiver" ;;
+      esac
+    fi
+  else
+    ok "UI monitoring on: $provider at ${OVR_RUM_URL%/}"
+  fi
+  code=${OVR_RUM_REPLAY_SAMPLE_RATE:-0}
+  if [ "$provider" = openobserve ] && [ "$code" != 0 ]; then
+    note "session replay records $code% of tracked sessions (privacy: ${OVR_RUM_PRIVACY:-mask-user-input})"
+  fi
+}
+
 check_public_url() {
   local url=${OVR_PUBLIC_URL:-http://localhost:8080} hp
   case $url in
@@ -672,6 +738,7 @@ check_config() {
   check_oidc
   check_observability
   check_tracing
+  check_rum
 
   case ${OVR_STORAGE_PROXY:-} in
     ''|1|t|T|TRUE|true|True|0|f|F|FALSE|false|False) ;;
@@ -716,7 +783,7 @@ check_dev_stack() {
   fi
   local running s
   running=$(docker compose -f deploy/dev/compose.yaml ps --status running --services 2>/dev/null)
-  for s in postgres rustfs dex jaeger; do
+  for s in postgres rustfs dex openobserve; do
     if printf '%s\n' "$running" | grep -qx "$s"; then ok "$s is running"
     else warn "$s is not running"; fix "docker compose -f deploy/dev/compose.yaml up -d"; fi
   done

@@ -2,7 +2,7 @@
 #   PostgreSQL  localhost:5432  ovr / ovr
 #   RustFS (S3) localhost:9000  (console :9001)  ovr / ovr-secret, bucket "boxes"
 #   Dex (OIDC)  localhost:5556  admin@example.com / password
-#   Jaeger      localhost:16686 trace UI; OTLP on :4317 (gRPC) and :4318 (HTTP)
+#   OpenObserve localhost:5080  root@example.com / Ovr-dev-pass1: server traces and UI RUM
 #
 #   docker compose -f deploy/dev/compose.yaml up -d
 #   . deploy/dev/env.ps1     # or: source deploy/dev/env.sh
@@ -46,6 +46,13 @@ services:
     volumes: ["./dex.yaml:/etc/dex/config.yaml:ro"]
     ports: ["5556:5556"]
 
-  jaeger:
-    image: jaegertracing/jaeger:latest
-    ports: ["16686:16686", "4317:4317", "4318:4318"]
+  openobserve:
+    image: public.ecr.aws/zinclabs/openobserve:latest
+    environment:
+      ZO_ROOT_USER_EMAIL: root@example.com
+      ZO_ROOT_USER_PASSWORD: Ovr-dev-pass1
+      ZO_DATA_DIR: /data
+      ZO_TELEMETRY: "false"
+      # The UI sends RUM data from the registry origin.
+      ZO_CORS_ALLOWED_ORIGINS: http://localhost:8080
+    ports: ["5080:5080"]

@@ -137,18 +137,54 @@ bucket with short-lived signed URLs.
     `OTEL_TRACES_SAMPLER` and `OTEL_TRACES_SAMPLER_ARG` (default: every
     trace, unless the caller's `traceparent` says not to sample), and
     `OTEL_SDK_DISABLED=true` to turn everything off.
+* **Real user monitoring (RUM)** measures the web UI in the browser:
+  page loads, web vitals, errors, clicks and API calls. It is off until
+  `OVR_RUM_PROVIDER` picks one of three open-source SDKs, all of which you
+  can run yourself:
+
+  | `OVR_RUM_PROVIDER` | Sends to (`OVR_RUM_URL`) | What you get |
+  |---|---|---|
+  | `openobserve` | OpenObserve, `https://o2.example.com` | Sessions, web vitals, errors, actions, resources and session replay |
+  | `faro` | A Grafana Faro collector such as Alloy, `https://alloy.example.com/collect` | Web vitals, errors, console logs, events and traces |
+  | `otel` | Any OTLP/HTTP collector, `https://collector.example.com/v1/traces` | Page load, click and request spans |
+
+  | Variable | Default | |
+  |---|---|---|
+  | `OVR_RUM_CLIENT_TOKEN` | | OpenObserve: the RUM token (Data sources > Real User Monitoring), required. Faro: the collector API key, if it has one. Never the OpenObserve ingestion passcode. |
+  | `OVR_RUM_ENV` | `production` | Environment name on every event |
+  | `OVR_RUM_SESSION_SAMPLE_RATE` | `100` | Percent of browser sessions tracked |
+  | `OVR_RUM_APPLICATION_ID` | `open-vagrant-registry` | OpenObserve application ID |
+  | `OVR_RUM_ORG` | `default` | OpenObserve organization |
+  | `OVR_RUM_REPLAY_SAMPLE_RATE` | `0` | OpenObserve: percent of tracked sessions recorded for replay |
+  | `OVR_RUM_PRIVACY` | `mask-user-input` | OpenObserve replays: `allow`, `mask-user-input` or `mask` |
+
+  * The server writes these settings into the UI page, so every visitor can
+    read them, the token included. A RUM token can only send RUM data.
+  * The browser loads only the chosen SDK, and loads nothing when RUM is off.
+  * Requests from the UI to this server carry a browser `traceparent`,
+    so with server tracing on, each API call in a RUM session leads to its
+    server and database spans. Send both to the same place to follow them.
+  * Signed-in users are named by user ID and name, not email. Service
+    principal secrets are left out of session replays.
+  * The receiver must accept requests from `OVR_PUBLIC_URL` (CORS): in
+    OpenObserve, set `ZO_CORS_ALLOWED_ORIGINS`; in Alloy, the
+    `cors_allowed_origins` of `faro.receiver`; in an OpenTelemetry Collector,
+    the `cors` block of the OTLP HTTP receiver.
 
 ## Development
 
 ```sh
-docker compose -f deploy/dev/compose.yaml up -d   # PostgreSQL, RustFS, Dex, Jaeger
+docker compose -f deploy/dev/compose.yaml up -d   # PostgreSQL, RustFS, Dex, OpenObserve
 . deploy/dev/env.sh                               # or deploy/dev/env.ps1
 go run ./cmd/ovr serve                            # API on :8080
 cd ui && npm run dev                              # UI with hot reload on :5173
 ```
 
-Dex signs in `admin@example.com` / `password`. The env scripts send traces
-to Jaeger; open http://localhost:16686 to see them.
+Dex signs in `admin@example.com` / `password`. The env scripts send server
+traces and UI monitoring, with session replay, to OpenObserve: open
+http://localhost:5080 and sign in as `root@example.com` / `Ovr-dev-pass1`.
+Source the env script after the stack is up, since it fetches the RUM token
+from OpenObserve.
 
 `mise tasks ls` lists the tasks in `mise.toml`: `deps`, `doctor`, `ui`,
 `build`, `all`, `test`, `lint`, `run` and `dev`. They do the same as the
@@ -169,9 +205,10 @@ mise run doctor -o doctor.md    # also write the report as Markdown
   current, and whether the built UI and `bin/ovr` are older than their sources.
 * **Server settings:** the `OVR_*` and `OTEL_*` variables in the current
   shell, as `ovr serve` would read them. It checks durations, booleans,
-  names, and the log, metrics and tracing settings, and whether the listen
+  names, and the log, metrics, tracing and RUM settings, and whether the listen
   ports are free. It also connects to PostgreSQL, the S3 endpoint, the OIDC
-  provider and the trace collector, and checks that the OIDC issuer matches.
+  provider and the trace collector, checks that the OIDC issuer matches, and
+  that the RUM receiver accepts requests from the UI origin.
 * **Dev stack** and **Vagrant client** (warnings only): Docker and the
   `deploy/dev` containers, the Vagrant version, and `VAGRANT_SERVER_URL`,
   `HCP_AUTH_URL` and the service principal variables.

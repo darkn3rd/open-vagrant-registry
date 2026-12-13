@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { mgmt, type Me, type Organization, type Project } from './api'
+import { setRumUser } from './rum'
 
 interface Session {
   me?: Me
@@ -38,6 +39,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (org && org.id !== orgId) setOrgIdState(org.id)
   }, [org, orgId])
+
+  const userId = me.data?.user?.id
+  const userName = me.data?.user?.name
+  useEffect(() => {
+    if (!me.isLoading) setRumUser(userId ? { id: userId, name: userName } : undefined)
+  }, [me.isLoading, userId, userName])
 
   const value = useMemo<Session>(
     () => ({
