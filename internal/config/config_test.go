@@ -5,11 +5,17 @@ import (
 	"testing"
 )
 
-func TestLogAndMetricsSettings(t *testing.T) {
-	for _, k := range []string{"OVR_LOG_FORMAT", "OVR_LOG_LEVEL", "OVR_METRICS", "OVR_METRICS_LISTEN"} {
-		t.Setenv(k, "") // empty counts as unset
+// clearEnv unsets every OVR_* setting for the test; empty counts as unset.
+func clearEnv(t *testing.T) {
+	t.Helper()
+	for _, name := range envNames {
+		t.Setenv(name, "")
 	}
-	c, err := Load()
+}
+
+func TestLogAndMetricsSettings(t *testing.T) {
+	clearEnv(t)
+	c, err := Load("")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +27,7 @@ func TestLogAndMetricsSettings(t *testing.T) {
 	t.Setenv("OVR_LOG_LEVEL", "debug")
 	t.Setenv("OVR_METRICS", "false")
 	t.Setenv("OVR_METRICS_LISTEN", ":9090")
-	if c, err = Load(); err != nil {
+	if c, err = Load(""); err != nil {
 		t.Fatal(err)
 	}
 	if c.LogFormat != "json" || c.LogLevel != slog.LevelDebug || c.Metrics || c.MetricsListen != ":9090" {
@@ -31,7 +37,7 @@ func TestLogAndMetricsSettings(t *testing.T) {
 	for k, v := range map[string]string{"OVR_LOG_FORMAT": "xml", "OVR_LOG_LEVEL": "loud", "OVR_METRICS": "maybe"} {
 		t.Run(k, func(t *testing.T) {
 			t.Setenv(k, v)
-			if _, err := Load(); err == nil {
+			if _, err := Load(""); err == nil {
 				t.Errorf("%s=%s accepted", k, v)
 			}
 		})
@@ -39,8 +45,6 @@ func TestLogAndMetricsSettings(t *testing.T) {
 }
 
 func TestRUMSettings(t *testing.T) {
-	vars := []string{"OVR_RUM_PROVIDER", "OVR_RUM_URL", "OVR_RUM_CLIENT_TOKEN", "OVR_RUM_SESSION_SAMPLE_RATE",
-		"OVR_RUM_REPLAY_SAMPLE_RATE", "OVR_RUM_PRIVACY"}
 	cases := []struct {
 		name string
 		env  map[string]string
@@ -62,10 +66,12 @@ func TestRUMSettings(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			for _, k := range vars {
-				t.Setenv(k, c.env[k])
+			clearEnv(t)
+			for k, v := range c.env {
+				t.Setenv(k, v)
 			}
-			r, err := loadRUM()
+			cfg, err := Load("")
+			r := cfg.RUM
 			if (err == nil) != c.ok {
 				t.Fatalf("err = %v, want ok %v", err, c.ok)
 			}

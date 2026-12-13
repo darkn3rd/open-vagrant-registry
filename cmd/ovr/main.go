@@ -1,10 +1,13 @@
 // Command ovr runs Open Vagrant Registry.
 //
-//	ovr serve
-//	ovr admin create-service-principal -name ci [-org default-org] [-project default-project] [-role contributor]
-//	ovr admin grant -email someone@example.com -role owner [-org default-org]
+//	ovr [--config FILE] serve
+//	ovr [--config FILE] config
+//	ovr [--config FILE] admin create-service-principal -name ci [-org default-org] [-project default-project] [-role contributor]
+//	ovr [--config FILE] admin grant -email someone@example.com -role owner [-org default-org]
 //
-// Settings come from OVR_* environment variables; see README.md.
+// Settings come from a config file (--config, or OVR_CONFIG), a Consul or
+// etcd document the file names, and OVR_* environment variables; see
+// README.md.
 package main
 
 import (
@@ -16,6 +19,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -33,14 +37,44 @@ func main() {
 }
 
 func usage() error {
-	return errors.New("usage: ovr serve | ovr admin create-service-principal ... | ovr admin grant ...")
+	return errors.New("usage: ovr [--config FILE] serve | config | admin create-service-principal ... | admin grant ...")
+}
+
+// configPath takes --config FILE, --config=FILE or -c FILE out of args,
+// wherever they are; OVR_CONFIG is the default.
+func configPath(args []string) (string, []string, error) {
+	path := os.Getenv("OVR_CONFIG")
+	var rest []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--config" || a == "-config" || a == "-c":
+			if i+1 >= len(args) {
+				return "", nil, fmt.Errorf("%s needs a file", a)
+			}
+			path = args[i+1]
+			i++
+		case strings.HasPrefix(a, "--config=") || strings.HasPrefix(a, "-config="):
+			path = a[strings.Index(a, "=")+1:]
+		default:
+			rest = append(rest, a)
+		}
+	}
+	return path, rest, nil
 }
 
 func run(args []string) error {
+	path, args, err := configPath(args)
+	if err != nil {
+		return err
+	}
 	if len(args) == 0 {
 		return usage()
 	}
-	cfg, err := config.Load()
+	if args[0] == "config" {
+		return showConfig(path)
+	}
+	cfg, err := config.Load(path)
 	if err != nil {
 		return err
 	}
@@ -67,7 +101,22 @@ func run(args []string) error {
 	return usage()
 }
 
+// showConfig prints the merged settings and where they came from, with
+// secrets hidden.
+func showConfig(path string) error {
+	cfg, err := config.Load(path)
+	if err != nil {
+		return err
+	}
+	fmt.Println("# sources, lowest first:", strings.Join(cfg.Sources, ", "))
+	for _, l := range cfg.Shown {
+		fmt.Println(l)
+	}
+	return nil
+}
+
 func serve(ctx context.Context, cfg config.Config) error {
+	cfg.ApplyOTEL()
 	tracing, stopTracing, err := obs.SetupTracing(ctx)
 	if err != nil {
 		return err
@@ -79,6 +128,7 @@ func serve(ctx context.Context, cfg config.Config) error {
 			slog.Warn("flushing traces", "err", err)
 		}
 	}()
+	slog.Info("settings loaded", "sources", strings.Join(cfg.Sources, ", "))
 	if tracing.Enabled {
 		slog.Info("tracing on", "exporter", tracing.Exporter, "protocol", tracing.Protocol)
 	}
@@ -89,7 +139,7 @@ func serve(ctx context.Context, cfg config.Config) error {
 	}
 	defer s.Close()
 	if s.OIDC == nil {
-		slog.Warn("OIDC is not configured (OVR_OIDC_ISSUER, OVR_OIDC_CLIENT_ID): UI login is disabled; only service principal tokens work")
+		slog.Warn("OIDC is not configured (oidc.issuer and oidc.client_id, or OVR_OIDC_ISSUER and OVR_OIDC_CLIENT_ID): UI login is disabled; only service principal tokens work")
 	}
 	go s.Purge(ctx)
 

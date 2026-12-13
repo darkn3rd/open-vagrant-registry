@@ -3,6 +3,8 @@
 #   RustFS (S3) localhost:9000  (console :9001)  ovr / ovr-secret, bucket "boxes"
 #   Dex (OIDC)  localhost:5556  admin@example.com / password
 #   OpenObserve localhost:5080  root@example.com / Ovr-dev-pass1: server traces and UI RUM
+#   Consul      localhost:8500  and etcd localhost:2379, for remote settings; only with
+#               docker compose -f deploy/dev/compose.yaml --profile remote-config up -d
 #
 #   docker compose -f deploy/dev/compose.yaml up -d
 #   . deploy/dev/env.ps1     # or: source deploy/dev/env.sh
@@ -56,3 +58,18 @@ services:
       # The UI sends RUM data from the registry origin.
       ZO_CORS_ALLOWED_ORIGINS: http://localhost:8080
     ports: ["5080:5080"]
+
+  consul:
+    image: hashicorp/consul:1.21
+    profiles: [remote-config]
+    command: agent -dev -client=0.0.0.0
+    ports: ["8500:8500"]
+
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.21
+    profiles: [remote-config]
+    command:
+      - etcd
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://localhost:2379
+    ports: ["2379:2379"]

@@ -58,26 +58,78 @@ need no credentials to download. Pulls of private boxes use the same
 
 ## Configuration
 
-| Variable | Default | |
-|---|---|---|
-| `OVR_LISTEN` | `:8080` | listen address |
-| `OVR_PUBLIC_URL` | `http://localhost:8080` | external URL; used in upload, download and callback URLs |
-| `OVR_DATABASE_URL` | `sqlite://ovr.db` | or `postgres://user:pass@host/db?sslmode=...` |
-| `OVR_STORAGE_URL` | `./data/boxes` | a directory, or `s3://bucket?region=...`, `s3://bucket?endpoint=http://localhost:9000&use_path_style=true`, `azblob://container`, `gs://bucket` |
-| `OVR_STORAGE_PROXY` | `false` | send all transfers through this server instead of signed storage URLs |
-| `OVR_SIGNED_URL_TTL` | `1h` | lifetime of upload and download URLs |
-| `OVR_SECRET_KEY` | generated | signs proxied storage URLs and the sign-in state cookie; when unset, generated once and kept unencrypted in the database |
-| `OVR_OIDC_ISSUER`, `OVR_OIDC_CLIENT_ID`, `OVR_OIDC_CLIENT_SECRET` | | OIDC sign-in; redirect URI is `OVR_PUBLIC_URL/auth/callback` |
-| `OVR_OIDC_SCOPES` | `openid profile email` | |
-| `OVR_BOOTSTRAP_ORG`, `OVR_BOOTSTRAP_PROJECT` | `default-org`, `default-project` | created on first start |
-| `OVR_ACCESS_TOKEN_TTL`, `OVR_SESSION_TTL` | `1h`, `12h` | |
-| `OVR_LOG_FORMAT` | `text` | `text` or `json` |
-| `OVR_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error` |
-| `OVR_METRICS` | `true` | serve Prometheus metrics on `/metrics` |
-| `OVR_METRICS_LISTEN` | | serve `/metrics` on this address instead of `OVR_LISTEN`, e.g. `127.0.0.1:9090` |
+Settings come from these places; each one overrides the ones before it:
 
-Cloud storage credentials come from each provider's usual environment
-variables (`AWS_ACCESS_KEY_ID`, `AZURE_STORAGE_ACCOUNT`,
+1. built-in defaults;
+2. a config file in YAML, JSON or TOML, given with `--config FILE` or
+   `OVR_CONFIG` (the extension picks the format);
+3. a document in Consul KV or etcd, if the file names one;
+4. `OVR_*` environment variables.
+
+```sh
+ovr --config /etc/ovr/ovr.yaml serve
+ovr --config /etc/ovr/ovr.yaml config   # print the merged settings, secrets hidden
+```
+
+[deploy/ovr.example.yaml](deploy/ovr.example.yaml) lists every setting at
+its default. A key the server does not know is an error, so a typo is not
+silently ignored.
+
+| Variable | File key | Default | |
+|---|---|---|---|
+| `OVR_LISTEN` | `listen` | `:8080` | listen address |
+| `OVR_PUBLIC_URL` | `public_url` | `http://localhost:8080` | external URL; used in upload, download and callback URLs |
+| `OVR_DATABASE_URL` | `database.url` | `sqlite://ovr.db` | or `postgres://user:pass@host/db?sslmode=...` |
+| `OVR_STORAGE_URL` | `storage.url` | `./data/boxes` | a directory, or `s3://bucket?region=...`, `s3://bucket?endpoint=http://localhost:9000&use_path_style=true`, `azblob://container`, `gs://bucket` |
+| `OVR_STORAGE_PROXY` | `storage.proxy` | `false` | send all transfers through this server instead of signed storage URLs |
+| `OVR_SIGNED_URL_TTL` | `storage.signed_url_ttl` | `1h` | lifetime of upload and download URLs |
+| `OVR_SECRET_KEY` | `secret_key` | generated | signs proxied storage URLs and the sign-in state cookie; when unset, generated once and kept unencrypted in the database |
+| `OVR_OIDC_ISSUER`, `OVR_OIDC_CLIENT_ID`, `OVR_OIDC_CLIENT_SECRET` | `oidc.issuer`, `oidc.client_id`, `oidc.client_secret` | | OIDC sign-in; redirect URI is the public URL + `/auth/callback` |
+| `OVR_OIDC_SCOPES` | `oidc.scopes` | `openid profile email` | a list in a file; space or comma separated in a variable |
+| `OVR_OIDC_REDIRECT_URL` | `oidc.redirect_url` | | when the callback is not under the public URL |
+| `OVR_BOOTSTRAP_ORG`, `OVR_BOOTSTRAP_PROJECT` | `bootstrap.org`, `bootstrap.project` | `default-org`, `default-project` | created on first start |
+| `OVR_ACCESS_TOKEN_TTL`, `OVR_SESSION_TTL` | `auth.access_token_ttl`, `auth.session_ttl` | `1h`, `12h` | |
+| `OVR_LOG_FORMAT` | `log.format` | `text` | `text` or `json` |
+| `OVR_LOG_LEVEL` | `log.level` | `info` | `debug`, `info`, `warn` or `error` |
+| `OVR_METRICS` | `metrics.enabled` | `true` | serve Prometheus metrics on `/metrics` |
+| `OVR_METRICS_LISTEN` | `metrics.listen` | | serve `/metrics` on this address instead of the listen address, e.g. `127.0.0.1:9090` |
+
+The RUM settings (`rum.*`, `OVR_RUM_*`) are under [Monitoring](#monitoring).
+
+### Settings in Consul or etcd
+
+The `remote` section of the config file points at one key in Consul KV or
+etcd. Its value is a YAML, JSON or TOML document with the same keys as the
+file, such as the database URL and other secrets kept out of the file. The
+server reads it once at startup, and a missing key or unreachable server
+stops it from starting.
+
+```yaml
+remote:
+  provider: consul                    # or etcd
+  key: open-vagrant-registry/config.yaml   # the extension picks the format; default yaml
+  address: https://consul.example.com:8501 # Consul; default CONSUL_HTTP_ADDR
+  token: ""                           # Consul ACL token; default CONSUL_HTTP_TOKEN
+  # endpoints: [https://etcd.example.com:2379]   # etcd
+  # username: ovr                     # etcd
+  # password: ""                      # etcd
+  # tls: {ca_file: ca.pem, cert_file: client.pem, key_file: client-key.pem}
+  # timeout: 10s
+```
+
+Each remote setting also has a variable (`OVR_REMOTE_PROVIDER`,
+`OVR_REMOTE_KEY`, `OVR_REMOTE_TOKEN`, `OVR_REMOTE_PASSWORD`, ...), so tokens
+can stay out of the file. The document itself cannot have a `remote`
+section.
+
+### Tracing settings in the file
+
+The `otel` section sets the standard OpenTelemetry variables:
+`exporter_otlp_endpoint` stands for `OTEL_EXPORTER_OTLP_ENDPOINT`, and so on.
+A variable set in the environment wins.
+
+Cloud storage credentials come from the usual environment variables of
+each provider (`AWS_ACCESS_KEY_ID`, `AZURE_STORAGE_ACCOUNT`,
 `GOOGLE_APPLICATION_CREDENTIALS`, ...).
 
 With a local directory, or with `OVR_STORAGE_PROXY=true`, box files stream
@@ -185,6 +237,12 @@ traces and UI monitoring, with session replay, to OpenObserve: open
 http://localhost:5080 and sign in as `root@example.com` / `Ovr-dev-pass1`.
 Source the env script after the stack is up, since it fetches the RUM token
 from OpenObserve.
+
+To try settings from Consul or etcd, start them too with
+`docker compose -f deploy/dev/compose.yaml --profile remote-config up -d`
+(Consul on :8500, etcd on :2379). The remote tests run when
+`OVR_TEST_CONSUL_ADDR=localhost:8500` or
+`OVR_TEST_ETCD_ENDPOINTS=localhost:2379` is set.
 
 `mise tasks ls` lists the tasks in `mise.toml`: `deps`, `doctor`, `ui`,
 `build`, `all`, `test`, `lint`, `run` and `dev`. They do the same as the

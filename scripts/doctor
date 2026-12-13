@@ -6,17 +6,19 @@
 #
 #   scripts/doctor                     (or: mise run doctor, make doctor)
 #   scripts/doctor -o doctor.md        # also write the report as Markdown
+#   scripts/doctor -c ovr.yaml         # also load a config file (or OVR_CONFIG)
 #
 # The server settings checked are the OVR_* variables in this shell, as
 # ovr serve would see them: run it from the shell you start the server in
-# (after . deploy/dev/env.sh, for the dev stack).
+# (after . deploy/dev/env.sh, for the dev stack). A config file is loaded
+# with ovr config, which reports bad values and unreachable Consul or etcd.
 #
 # Exit status is 1 if any check fails; warnings do not fail it.
 
 set -u -o pipefail
 
 usage() {
-  sed -n '2,14s/^# \{0,1\}//p' "$0"
+  sed -n '2,16s/^# \{0,1\}//p' "$0"
   exit "${1:-0}"
 }
 
@@ -25,6 +27,8 @@ while [ $# -gt 0 ]; do
   case $1 in
     -o|--output) [ $# -ge 2 ] || usage 2; REPORT=$2; shift 2 ;;
     --output=*)  REPORT=${1#*=}; shift ;;
+    -c|--config) [ $# -ge 2 ] || usage 2; export OVR_CONFIG=$2; shift 2 ;;
+    --config=*)  export OVR_CONFIG=${1#*=}; shift ;;
     -h|--help)   usage 0 ;;
     *)           echo "doctor: unknown argument: $1" >&2; usage 2 ;;
   esac
@@ -724,12 +728,35 @@ check_oidc() {
   fi
 }
 
+# A config file, and the Consul or etcd document it names, are read by the
+# server itself: `ovr config` loads and checks them the way `ovr serve` does.
+check_config_file() {
+  local file=${OVR_CONFIG:-} out
+  [ -n "$file" ] || return
+  if [ ! -f "$file" ]; then
+    fail "config file $file (OVR_CONFIG) does not exist"
+    return
+  fi
+  if ! have go; then
+    warn "config file $file is not checked: go is not installed"
+    return
+  fi
+  if out=$(go run ./cmd/ovr config 2>&1); then
+    ok "config file loads: $(printf '%s\n' "$out" | sed -n 's/^# sources, lowest first: //p')"
+  else
+    fail "config file $file: $(printf '%s\n' "$out" | sed -n 's/^ovr: //p' | tail -1)"
+    fix "ovr --config $file config   # shows the merged settings once it loads"
+  fi
+  note "the checks below see only OVR_* and OTEL_* variables, not values from $file"
+}
+
 check_config() {
   section "Server settings (OVR_* and OTEL_* in this shell)"
   local set_vars
   set_vars=$(env | sed -nE 's/^((OVR|OTEL)_[A-Z_]*)=.*/\1/p' | sort | tr '\n' ' ')
   if [ -n "$set_vars" ]; then note "set: $set_vars"
   else note "no OVR_* or OTEL_* variables are set: checking the defaults"; fi
+  check_config_file
 
   check_listen
   check_public_url
