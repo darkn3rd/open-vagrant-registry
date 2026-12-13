@@ -1,0 +1,310 @@
+# Text shown in the web UI.
+#
+# {{name}} is replaced with a value, for example "Delete {{name}}?".
+# <b>, <code> and <link> wrap words that are shown bold, as code or as a link;
+# <time/> marks where a date goes. Keep these tags as they are.
+#
+# To add a language, copy this file to <code>.yaml (fr.yaml, pt-BR.yaml...)
+# and translate the values. Keys left out fall back to English.
+# `npm run lint` reports keys that are missing, unused or misspelled.
+
+meta:
+  # Shown in the language picker, in the language itself.
+  name: English (US)
+
+app:
+  name: Open Vagrant Registry
+  footer: compatible with the HCP Vagrant Box Registry API (2022-09-30) and the Vagrant CLI
+  language: Language
+  pageNotFound: Page not found
+
+common:
+  add: Add
+  cancel: Cancel
+  close: Close
+  copy: Copy to clipboard
+  create: Create
+  created: Created
+  current: current
+  default: default
+  delete: Delete
+  description: Description
+  downloads: Downloads
+  markdown: Markdown is supported.
+  name: Name
+  nameHint: 3-40 lowercase letters, digits and hyphens.
+  next: Next
+  noAccess: It does not exist or you do not have access to it.
+  notFound: Not found
+  optional: (Optional)
+  previous: Previous
+  private: private
+  privateCheckbox: "Private: only members of this project can see and download it"
+  providers: Providers
+  public: public
+  remove: Remove
+  revoke: Revoke
+  save: Save
+  saved: Saved
+  shortDescription: Short description
+  somethingWrong: Something went wrong
+  status: Status
+  version: Version
+  versions: Versions
+  you: you
+
+time:
+  justNow: just now
+
+errors:
+  uploadFailed: upload failed
+  uploadNetwork: network error during upload
+
+state:
+  version:
+    ACTIVE: Released
+    REVOKED: Revoked
+    UNRELEASED: Unreleased
+  box:
+    AVAILABLE: Available
+    NO_VERSIONS: No versions
+    NO_RELEASED_VERSIONS: Nothing released
+    NO_PROVIDERS: No providers
+    INACTIVE_OR_UNSPECIFIED: Inactive
+  registry:
+    active: Active
+    deactivated: Deactivated
+
+nav:
+  home: Home
+  signIn: Sign in
+  signOut: Sign out
+  orgSettings: Organization settings
+  switchOrg: Switch to this organization
+  manageProjects: Manage projects
+  newOrg: New organization
+  docs: Documentation
+  apiReference: API reference
+  reportIssue: Report an issue
+  expandSidebar: Expand sidebar
+  collapseSidebar: Collapse sidebar
+  backToRegistries: Back to registries
+  backToDiscover: Back to discover boxes
+  publicRegistry: Public registry
+  discoverPublic: Discover public boxes
+  overview: Overview
+  project: Project
+  registries: Registries
+  organization: Organization
+  members: Members
+  projects: Projects
+  servicePrincipals: Service principals
+  public: Public
+  signUpTitle: Share your box environment with your team
+  signUpAction: Sign in to publish boxes →
+
+discover:
+  title: Discover Vagrant Boxes
+  filters: Filters
+  architectures: Architectures
+  search: Search...
+  searchLabel: Search boxes
+  sortLabel: Sort
+  sortValue: "Sort: {{label}}"
+  sort:
+    downloads: Most downloaded
+    updated: Recently updated
+    newest: Newest
+    name: Name
+  providerChip: "Provider: {{value}}"
+  archChip: "Architecture: {{value}}"
+  clearFilters: Clear all filters
+  removeFilter: Remove filter
+  empty: No boxes found
+  emptyFiltered: Try a different search or clear the filters.
+  emptyNone: No public boxes have been released yet.
+  boxName: Box name
+  latestVersion: Latest Version
+  latestRelease: Latest Release
+
+box:
+  discoverBoxes: Discover boxes
+  notFound: Box not found
+  maybePrivate: This box may be private. <link>Sign in</link> to see it.
+  lastReleased: Last released
+  latestVersion: Latest Version
+  createdOn: Created <time/>
+  noRelease: No version has been released yet.
+  noVersions: No versions
+  versionCreated: This version was created <time/>
+  noProviders: No providers yet.
+  external: Externally hosted ({{url}})
+  hosted: Hosted on this registry ({{size}})
+  noFile: No box file uploaded
+  download: Download
+  howTo:
+    title: How to use this box with Vagrant
+    step: Step {{n}}
+    point: Point Vagrant at this registry
+    init: "Option 1: Create a Vagrantfile and initiate the box"
+    vagrantfile: "Option 2: Open the Vagrantfile and replace the contents with the following"
+    up: Bring up your virtual machine
+
+auth:
+  signInTitle: Sign in to manage registries
+  signInBody: Registries, boxes and settings are available after signing in.
+  notConfigured: Sign-in is not configured on this server. Set OVR_OIDC_ISSUER and OVR_OIDC_CLIENT_ID to enable it.
+  noOrgTitle: You are not a member of any organization
+  noOrgBody: Ask an organization admin to add you, or create your own.
+  createOrg: Create an organization
+
+registries:
+  vagrant: Vagrant
+  title: Vagrant Box Registries
+  create: Create a Box Registry
+  welcomeTitle: Welcome to Vagrant
+  welcomeBody: You can now create Vagrant boxes and easily start sharing them with your organization. To begin, create a box registry to hold your boxes.
+  new:
+    breadcrumb: Create a registry
+    title: Create a box registry
+    intro: A box registry stores Vagrant boxes. It acts as a namespace when referencing boxes on the CLI and in Vagrantfiles.
+    nameLabel: Box Registry Name
+    nameHint: Must be a unique set of 3-40 characters. May include numbers, hyphens, and lowercase letters.
+    descHint: The short description is used to describe the registry.
+
+registry:
+  newBox: New box
+  deactivatedTitle: This registry is deactivated
+  deactivatedBody: Its boxes are hidden from everyone outside the project until it is activated again.
+  boxes: Boxes
+  noBoxes: No boxes yet
+  createBox: Create a box
+  noBoxesBody: Create a box here, or publish one with <code>vagrant cloud publish {{registry}}/NAME ...</code>
+  box: Box
+  visibility: Visibility
+  updated: Updated
+  settings: Settings
+  activateTitle: Activate registry
+  deactivateTitle: Deactivate registry
+  activationHint: A deactivated registry and its boxes are hidden from people outside this project.
+  activate: Activate
+  deactivate: Deactivate
+  deleteTitle: Delete registry
+  deleteHint: Deletes every box, version and uploaded file in it. This cannot be undone.
+  deleteConfirm: Delete {{name}}?
+  deleteBody: All boxes in <b>{{name}}</b> and their files will be deleted permanently.
+  newBoxDialog:
+    title: New box
+    create: Create box
+    referencedAs: Referenced as {{registry}}/{{name}}
+
+manageBox:
+  publicPage: Public page
+  newVersion: New version
+  noVersions: No versions yet
+  createVersion: Create a version
+  noVersionsBody: Add a version, then a provider with a box file, then release it.
+  descHint: Markdown is supported. Shown on the public box page.
+  deleteTitle: Delete box
+  deleteHint: Deletes all versions and uploaded files. This cannot be undone.
+  deleteConfirm: Delete {{name}}?
+  deleteBody: All versions of this box and their files will be deleted permanently. Vagrantfiles referencing it will stop working.
+  newVersionDialog:
+    title: New version
+    create: Create version
+    hint: Numbers separated by dots, e.g. 1.2.0 or 2026.12.11
+
+manageVersion:
+  release: Release
+  revokeConfirm: Revoke {{name}}?
+  revokeBody: Revoked versions are no longer offered to Vagrant. Machines already using it keep working.
+  deleteConfirm: Delete version {{name}}?
+  deleteBody: The version, its providers and uploaded files will be deleted permanently.
+  created: Created <time/>
+  notReleasedTitle: Not released yet
+  notReleasedBody: Only members of this project can see this version. Add at least one provider with a box file, then release it.
+  addProvider: Add provider
+  noProviders: No providers yet
+  addAProvider: Add a provider
+  noProvidersBody: A provider is a box file for one hypervisor (virtualbox, libvirt, ...) and architecture.
+  removeProvider: Remove provider
+  removeProviderConfirm: Remove {{name}}?
+  removeProviderBody: All architectures of this provider and their files will be deleted.
+  descriptionLabel: Version description
+  arch:
+    external: "External URL: {{url}}"
+    uploaded: Uploaded ({{size}})
+    noFile: No box file yet
+    replace: Replace file
+    upload: Upload
+    makeDefault: Make default
+    removeConfirm: Remove {{provider}} {{arch}}?
+    removeBody: The architecture and its uploaded file will be deleted.
+  addDialog:
+    title: Add provider
+    provider: Provider
+    architecture: Architecture
+    defaultArch: Default architecture for this provider
+    uploadFile: Upload a .box file
+    externalURL: External URL
+    urlPlaceholder: https://example.com/my.box
+    checksum: Checksum
+    checksumValue: Value
+    checksumNone: none
+
+members:
+  title: Members
+  intro: People in <b>{{org}}</b> and their roles. Contributors can publish boxes; admins also manage registries, projects and service principals.
+  addLabel: Add a member
+  addHint: They must have signed in once.
+  emailPlaceholder: name@example.com
+  email: Email
+  role: Role
+  removeConfirm: Remove {{email}}?
+  removeBody: They lose access to this organization's registries and private boxes.
+
+roles:
+  owner: owner
+  admin: admin
+  contributor: contributor
+  viewer: viewer
+
+projects:
+  title: Projects
+  intro: Projects group registries inside an organization.
+  new: New project
+  id: ID
+  deleteConfirm: Delete {{name}}?
+  deleteBody: The project must have no registries.
+
+servicePrincipals:
+  title: Service principals
+  adminsOnly: Admins only
+  adminsOnlyBody: Ask an organization admin to create credentials for automation.
+  intro: Credentials for CI and the <code>vagrant</code> CLI. Vagrant exchanges them for a token at <code>/oauth2/token</code>.
+  new: New service principal
+  none: No service principals
+  scopeProject: project {{name}}
+  scopeOrg: whole organization
+  nameHint: 3-40 lowercase letters, digits and hyphens, e.g. packer-ci
+  role: Role
+  scope: Scope
+  wholeOrg: Whole organization
+  projectOption: Project {{name}}
+  newKey: New key
+  deleteConfirm: Delete {{name}}?
+  deleteBody: All of its keys stop working immediately.
+  keyLine: Client ID <code>{{id}}</code> · created <time/>
+  revokeConfirm: Revoke this key?
+  revokeBody: Anything using it stops working immediately.
+  credentials:
+    title: Save these credentials
+    warnTitle: The client secret is shown only once
+    warnBody: Store it in your CI secret store now.
+    comment: "for the HCP API: organization {{org}}, project {{project}}"
+    done: Done
+
+newOrg:
+  title: New organization
+  intro: You become its owner. A <code>default-project</code> is created with it.
+  create: Create organization

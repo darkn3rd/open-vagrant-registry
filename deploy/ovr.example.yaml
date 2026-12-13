@@ -1,0 +1,93 @@
+# Open Vagrant Registry settings. Use with: ovr --config ovr.yaml serve
+# (or OVR_CONFIG=ovr.yaml). JSON and TOML files with the same keys work too.
+#
+# Sources, lowest first: built-in defaults, this file, the remote document
+# below, then OVR_* environment variables. Every value here is the default;
+# delete what you do not change. `ovr --config ovr.yaml config` prints the
+# merged result with secrets hidden.
+
+listen: ":8080"                       # OVR_LISTEN
+public_url: http://localhost:8080     # OVR_PUBLIC_URL: the address users and vagrant reach
+secret_key: ""                        # OVR_SECRET_KEY: signs storage URLs and the sign-in cookie; generated when empty
+
+secrets:
+  # OVR_SECRETS_KEEPER: encrypts the generated signing key in the database,
+  # such as hashivault://ovr (Vault Transit; VAULT_ADDR and VAULT_TOKEN),
+  # awskms://alias/ovr, gcpkms://projects/p/locations/l/keyRings/r/cryptoKeys/k,
+  # azurekeyvault://vault.vault.azure.net/keys/ovr, or base64key://<32 bytes>.
+  keeper_url: ""
+
+database:
+  url: sqlite://ovr.db                # OVR_DATABASE_URL: sqlite://FILE or postgres://...
+
+storage:
+  url: ./data/boxes                   # OVR_STORAGE_URL: a directory, or s3://, gs://, azblob://
+  proxy: false                        # OVR_STORAGE_PROXY: send box files through this server
+  signed_url_ttl: 1h                  # OVR_SIGNED_URL_TTL
+
+bootstrap:
+  org: default-org                    # OVR_BOOTSTRAP_ORG
+  project: default-project            # OVR_BOOTSTRAP_PROJECT
+
+auth:
+  access_token_ttl: 1h                # OVR_ACCESS_TOKEN_TTL
+  session_ttl: 12h                    # OVR_SESSION_TTL
+
+oidc:                                 # sign-in for the web UI; off without issuer and client_id
+  issuer: ""                          # OVR_OIDC_ISSUER
+  client_id: ""                       # OVR_OIDC_CLIENT_ID
+  client_secret: ""                   # OVR_OIDC_CLIENT_SECRET
+  scopes: [openid, profile, email]    # OVR_OIDC_SCOPES (space or comma separated)
+  redirect_url: ""                    # OVR_OIDC_REDIRECT_URL: default public_url + /auth/callback
+
+log:
+  format: text                        # OVR_LOG_FORMAT: text or json
+  level: info                         # OVR_LOG_LEVEL: debug, info, warn or error
+
+metrics:
+  enabled: true                       # OVR_METRICS
+  listen: ""                          # OVR_METRICS_LISTEN: a separate address for /metrics
+
+rum:                                  # real user monitoring in the web UI; off without a provider
+  provider: ""                        # OVR_RUM_PROVIDER: openobserve, faro or otel
+  url: ""                             # OVR_RUM_URL
+  client_token: ""                    # OVR_RUM_CLIENT_TOKEN
+  application_id: open-vagrant-registry
+  env: production
+  session_sample_rate: 100
+  replay_sample_rate: 0               # OpenObserve session replay
+  org: default                        # OpenObserve organization
+  privacy: mask-user-input            # allow, mask-user-input or mask
+
+# Server tracing. Each key is an OTEL_* variable without the prefix, in
+# lower case: exporter_otlp_endpoint is OTEL_EXPORTER_OTLP_ENDPOINT. A
+# variable set in the environment wins.
+otel: {}
+#  exporter_otlp_endpoint: http://collector:4318
+#  exporter_otlp_headers: Authorization=Bearer%20xyz
+#  traces_sampler: parentbased_traceidratio
+#  traces_sampler_arg: "0.1"
+
+# Settings kept in Consul KV or etcd: one key holding a YAML, JSON or TOML
+# document with the keys above (but no remote section). It is read once at
+# startup and overrides this file. Only this file and OVR_REMOTE_* variables
+# can set the remote section.
+remote:
+  provider: none                      # OVR_REMOTE_PROVIDER: consul, etcd or none
+#  key: open-vagrant-registry/config.yaml   # format from the extension, else yaml
+#  format: yaml                       # yaml, json or toml
+#  timeout: 10s
+#
+#  Consul: address and token default to CONSUL_HTTP_ADDR and CONSUL_HTTP_TOKEN.
+#  address: https://consul.example.com:8501
+#  token: ""                          # OVR_REMOTE_TOKEN
+#
+#  etcd:
+#  endpoints: [https://etcd-1.example.com:2379, https://etcd-2.example.com:2379]
+#  username: ""
+#  password: ""                       # OVR_REMOTE_PASSWORD
+#
+#  tls:                               # either provider
+#    ca_file: /etc/ovr/ca.pem
+#    cert_file: /etc/ovr/client.pem
+#    key_file: /etc/ovr/client-key.pem

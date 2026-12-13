@@ -1,0 +1,52 @@
+# Toolchain and tasks for open-vagrant-registry.
+#
+#   mise install       # Go and Node
+#   mise run deps      # Go modules and UI packages
+#   mise run doctor    # check this machine, with the commands that fix it
+#   mise run all       # UI, then the server binary
+[tools]
+go = "1.26.5" # keep in step with go.mod
+node = "26"
+
+[tasks.deps]
+description = "Download Go modules and install UI packages"
+run = ["go mod download", "npm ci --prefix ui"]
+
+[tasks.doctor]
+description = "Check tools, packages and server settings; -o FILE writes a report"
+run = "bash scripts/doctor"
+
+[tasks.ui]
+description = "Build the UI into internal/web/dist"
+depends = ["deps"]
+dir = "ui"
+run = "npm run build"
+
+[tasks.build]
+description = "Build the server binary into bin/"
+run = 'go build -trimpath -ldflags "-s -w" -o bin/ovr ./cmd/ovr'
+run_windows = 'go build -trimpath -ldflags "-s -w" -o bin/ovr.exe ./cmd/ovr'
+
+[tasks.all]
+description = "Build the UI, then the server binary"
+run = [{ task = "ui" }, { task = "build" }]
+
+[tasks.test]
+description = "Vet and test the Go code"
+run = ["go vet ./...", "go test ./..."]
+
+[tasks.lint]
+description = "Lint the UI"
+dir = "ui"
+run = "npm run lint"
+
+[tasks.run]
+description = "Build and start the server"
+depends = ["build"]
+run = "bin/ovr serve"
+run_windows = "bin\\ovr.exe serve"
+
+[tasks.dev]
+description = "Vite with hot reload on :5173 (start the server separately)"
+dir = "ui"
+run = "npm run dev"

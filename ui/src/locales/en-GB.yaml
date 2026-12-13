@@ -1,0 +1,36 @@
+# British English. Only text that differs from en.yaml (US English) is here;
+# everything else falls back to en.yaml.
+
+meta:
+  name: English (UK)
+
+nav:
+  orgSettings: Organisation settings
+  switchOrg: Switch to this organisation
+  newOrg: New organisation
+  organization: Organisation
+
+auth:
+  noOrgTitle: You are not a member of any organisation
+  noOrgBody: Ask an organisation admin to add you, or create your own.
+  createOrg: Create an organisation
+
+registries:
+  welcomeBody: You can now create Vagrant boxes and easily start sharing them with your organisation. To begin, create a box registry to hold your boxes.
+
+members:
+  removeBody: They lose access to this organisation's registries and private boxes.
+
+projects:
+  intro: Projects group registries inside an organisation.
+
+servicePrincipals:
+  adminsOnlyBody: Ask an organisation admin to create credentials for automation.
+  scopeOrg: whole organisation
+  wholeOrg: Whole organisation
+  credentials:
+    comment: "for the HCP API: organisation {{org}}, project {{project}}"
+
+newOrg:
+  title: New organisation
+  create: Create organisation

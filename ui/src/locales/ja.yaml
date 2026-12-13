@@ -1,0 +1,301 @@
+# 日本語. Keys left out fall back to en.yaml.
+
+meta:
+  name: 日本語
+
+app:
+  name: Open Vagrant Registry
+  footer: HCP Vagrant Box Registry API (2022-09-30) および Vagrant CLI と互換
+  language: 言語
+  pageNotFound: ページが見つかりません
+
+common:
+  add: 追加
+  cancel: キャンセル
+  close: 閉じる
+  copy: クリップボードにコピー
+  create: 作成
+  created: 作成日時
+  current: 現在
+  default: デフォルト
+  delete: 削除
+  description: 説明
+  downloads: ダウンロード数
+  markdown: Markdown を使用できます。
+  name: 名前
+  nameHint: 小文字の英字、数字、ハイフンで 3〜40 文字。
+  next: 次へ
+  noAccess: 存在しないか、アクセス権がありません。
+  notFound: 見つかりません
+  optional: (任意)
+  previous: 前へ
+  private: 非公開
+  privateCheckbox: 非公開：このプロジェクトのメンバーだけが閲覧・ダウンロードできます
+  providers: プロバイダー
+  public: 公開
+  remove: 削除
+  revoke: 取り消す
+  save: 保存
+  saved: 保存しました
+  shortDescription: 短い説明
+  somethingWrong: エラーが発生しました
+  status: 状態
+  version: バージョン
+  versions: バージョン
+  you: あなた
+
+time:
+  justNow: たった今
+
+errors:
+  uploadFailed: アップロードに失敗しました
+  uploadNetwork: アップロード中にネットワークエラーが発生しました
+
+state:
+  version:
+    ACTIVE: リリース済み
+    REVOKED: 取り消し済み
+    UNRELEASED: 未リリース
+  box:
+    AVAILABLE: 利用可能
+    NO_VERSIONS: バージョンなし
+    NO_RELEASED_VERSIONS: リリースなし
+    NO_PROVIDERS: プロバイダーなし
+    INACTIVE_OR_UNSPECIFIED: 無効
+  registry:
+    active: 有効
+    deactivated: 無効
+
+nav:
+  home: ホーム
+  signIn: サインイン
+  signOut: サインアウト
+  orgSettings: 組織の設定
+  switchOrg: この組織に切り替える
+  manageProjects: プロジェクトを管理
+  newOrg: 新しい組織
+  docs: ドキュメント
+  apiReference: API リファレンス
+  reportIssue: 問題を報告
+  expandSidebar: サイドバーを開く
+  collapseSidebar: サイドバーを閉じる
+  backToRegistries: レジストリ一覧に戻る
+  backToDiscover: ボックス一覧に戻る
+  publicRegistry: 公開レジストリ
+  discoverPublic: 公開ボックスを探す
+  overview: 概要
+  project: プロジェクト
+  registries: レジストリ
+  organization: 組織
+  members: メンバー
+  projects: プロジェクト
+  servicePrincipals: サービスプリンシパル
+  public: 公開
+  signUpTitle: ボックス環境をチームと共有しましょう
+  signUpAction: サインインしてボックスを公開 →
+
+discover:
+  title: Vagrant ボックスを探す
+  filters: フィルター
+  architectures: アーキテクチャ
+  search: 検索...
+  searchLabel: ボックスを検索
+  sortLabel: 並べ替え
+  sortValue: 並べ替え：{{label}}
+  sort:
+    downloads: ダウンロード数順
+    updated: 更新が新しい順
+    newest: 作成が新しい順
+    name: 名前順
+  providerChip: プロバイダー：{{value}}
+  archChip: アーキテクチャ：{{value}}
+  clearFilters: すべてのフィルターをクリア
+  removeFilter: フィルターを削除
+  empty: ボックスが見つかりません
+  emptyFiltered: 検索語を変えるか、フィルターをクリアしてください。
+  emptyNone: 公開されたボックスはまだありません。
+  boxName: ボックス名
+  latestVersion: 最新バージョン
+  latestRelease: 最新リリース
+
+box:
+  discoverBoxes: ボックスを探す
+  notFound: ボックスが見つかりません
+  maybePrivate: このボックスは非公開の可能性があります。表示するには<link>サインイン</link>してください。
+  lastReleased: 最終リリース
+  latestVersion: 最新バージョン
+  createdOn: 作成日時：<time/>
+  noRelease: リリースされたバージョンはまだありません。
+  noVersions: バージョンなし
+  versionCreated: このバージョンの作成：<time/>
+  noProviders: プロバイダーはまだありません。
+  external: 外部でホスト ({{url}})
+  hosted: このレジストリでホスト ({{size}})
+  noFile: ボックスファイルは未アップロード
+  download: ダウンロード
+  howTo:
+    title: Vagrant でこのボックスを使う
+    step: ステップ {{n}}
+    point: Vagrant にこのレジストリを指定します
+    init: オプション 1：Vagrantfile を作成してボックスを初期化します
+    vagrantfile: オプション 2：Vagrantfile を開き、内容を次のものに置き換えます
+    up: 仮想マシンを起動します
+
+auth:
+  signInTitle: レジストリを管理するにはサインインしてください
+  signInBody: レジストリ、ボックス、設定はサインイン後に利用できます。
+  notConfigured: このサーバーではサインインが設定されていません。有効にするには OVR_OIDC_ISSUER と OVR_OIDC_CLIENT_ID を設定してください。
+  noOrgTitle: どの組織のメンバーでもありません
+  noOrgBody: 組織の管理者に追加を依頼するか、自分で組織を作成してください。
+  createOrg: 組織を作成
+
+registries:
+  vagrant: Vagrant
+  title: Vagrant ボックスレジストリ
+  create: ボックスレジストリを作成
+  welcomeTitle: Vagrant へようこそ
+  welcomeBody: Vagrant ボックスを作成し、組織内で簡単に共有できるようになりました。まずはボックスを保存するボックスレジストリを作成してください。
+  new:
+    breadcrumb: レジストリを作成
+    title: ボックスレジストリを作成
+    intro: ボックスレジストリには Vagrant ボックスを保存します。CLI や Vagrantfile でボックスを指定するときの名前空間になります。
+    nameLabel: ボックスレジストリ名
+    nameHint: 3〜40 文字の一意な名前。数字、ハイフン、小文字の英字を使用できます。
+    descHint: レジストリを説明する短い説明です。
+
+registry:
+  newBox: 新しいボックス
+  deactivatedTitle: このレジストリは無効です
+  deactivatedBody: 再び有効にするまで、プロジェクト外のユーザーにはボックスが表示されません。
+  boxes: ボックス
+  noBoxes: ボックスはまだありません
+  createBox: ボックスを作成
+  noBoxesBody: ここでボックスを作成するか、<code>vagrant cloud publish {{registry}}/NAME ...</code> で公開してください
+  box: ボックス
+  visibility: 公開範囲
+  updated: 更新日時
+  settings: 設定
+  activateTitle: レジストリを有効にする
+  deactivateTitle: レジストリを無効にする
+  activationHint: 無効なレジストリとそのボックスは、このプロジェクト外のユーザーには表示されません。
+  activate: 有効にする
+  deactivate: 無効にする
+  deleteTitle: レジストリを削除
+  deleteHint: 含まれるすべてのボックス、バージョン、アップロード済みファイルを削除します。元に戻せません。
+  deleteConfirm: "{{name}} を削除しますか？"
+  deleteBody: <b>{{name}}</b> のすべてのボックスとそのファイルが完全に削除されます。
+  newBoxDialog:
+    title: 新しいボックス
+    create: ボックスを作成
+    referencedAs: "{{registry}}/{{name}} として参照されます"
+
+manageBox:
+  publicPage: 公開ページ
+  newVersion: 新しいバージョン
+  noVersions: バージョンはまだありません
+  createVersion: バージョンを作成
+  noVersionsBody: バージョンを追加し、ボックスファイル付きのプロバイダーを追加してからリリースしてください。
+  descHint: Markdown を使用できます。公開ボックスページに表示されます。
+  deleteTitle: ボックスを削除
+  deleteHint: すべてのバージョンとアップロード済みファイルを削除します。元に戻せません。
+  deleteConfirm: "{{name}} を削除しますか？"
+  deleteBody: このボックスのすべてのバージョンとそのファイルが完全に削除されます。このボックスを参照している Vagrantfile は動作しなくなります。
+  newVersionDialog:
+    title: 新しいバージョン
+    create: バージョンを作成
+    hint: ドット区切りの数字（例：1.2.0、2026.12.11）
+
+manageVersion:
+  release: リリース
+  revokeConfirm: "{{name}} を取り消しますか？"
+  revokeBody: 取り消したバージョンは Vagrant に提供されなくなります。すでに使用中のマシンは引き続き動作します。
+  deleteConfirm: バージョン {{name}} を削除しますか？
+  deleteBody: バージョン、そのプロバイダー、アップロード済みファイルが完全に削除されます。
+  created: 作成：<time/>
+  notReleasedTitle: 未リリース
+  notReleasedBody: このバージョンはこのプロジェクトのメンバーだけが閲覧できます。ボックスファイル付きのプロバイダーを 1 つ以上追加してからリリースしてください。
+  addProvider: プロバイダーを追加
+  noProviders: プロバイダーはまだありません
+  addAProvider: プロバイダーを追加
+  noProvidersBody: プロバイダーとは、1 つのハイパーバイザー（virtualbox、libvirt など）とアーキテクチャ向けのボックスファイルです。
+  removeProvider: プロバイダーを削除
+  removeProviderConfirm: "{{name}} を削除しますか？"
+  removeProviderBody: このプロバイダーのすべてのアーキテクチャとそのファイルが削除されます。
+  descriptionLabel: バージョンの説明
+  arch:
+    external: 外部 URL：{{url}}
+    uploaded: アップロード済み ({{size}})
+    noFile: ボックスファイルはまだありません
+    replace: ファイルを置き換え
+    upload: アップロード
+    makeDefault: デフォルトにする
+    removeConfirm: "{{provider}} {{arch}} を削除しますか？"
+    removeBody: アーキテクチャとそのアップロード済みファイルが削除されます。
+  addDialog:
+    title: プロバイダーを追加
+    provider: プロバイダー
+    architecture: アーキテクチャ
+    defaultArch: このプロバイダーのデフォルトアーキテクチャにする
+    uploadFile: .box ファイルをアップロード
+    externalURL: 外部 URL
+    urlPlaceholder: https://example.com/my.box
+    checksum: チェックサム
+    checksumValue: 値
+    checksumNone: なし
+
+members:
+  title: メンバー
+  intro: <b>{{org}}</b> のメンバーとそのロールです。コントリビューターはボックスを公開でき、管理者はレジストリ、プロジェクト、サービスプリンシパルも管理できます。
+  addLabel: メンバーを追加
+  addHint: 一度サインインしたことがある必要があります。
+  emailPlaceholder: name@example.com
+  email: メールアドレス
+  role: ロール
+  removeConfirm: "{{email}} を削除しますか？"
+  removeBody: この組織のレジストリと非公開ボックスにアクセスできなくなります。
+
+roles:
+  owner: オーナー
+  admin: 管理者
+  contributor: コントリビューター
+  viewer: 閲覧者
+
+projects:
+  title: プロジェクト
+  intro: プロジェクトは組織内のレジストリをまとめるものです。
+  new: 新しいプロジェクト
+  id: ID
+  deleteConfirm: "{{name}} を削除しますか？"
+  deleteBody: プロジェクトにレジストリがあってはいけません。
+
+servicePrincipals:
+  title: サービスプリンシパル
+  adminsOnly: 管理者のみ
+  adminsOnlyBody: 自動化用の認証情報の作成を組織の管理者に依頼してください。
+  intro: CI と <code>vagrant</code> CLI 用の認証情報です。Vagrant はこれを <code>/oauth2/token</code> でトークンと交換します。
+  new: 新しいサービスプリンシパル
+  none: サービスプリンシパルはありません
+  scopeProject: プロジェクト {{name}}
+  scopeOrg: 組織全体
+  nameHint: 小文字の英字、数字、ハイフンで 3〜40 文字（例：packer-ci）
+  role: ロール
+  scope: スコープ
+  wholeOrg: 組織全体
+  projectOption: プロジェクト {{name}}
+  newKey: 新しいキー
+  deleteConfirm: "{{name}} を削除しますか？"
+  deleteBody: すべてのキーがただちに使えなくなります。
+  keyLine: クライアント ID <code>{{id}}</code> · 作成 <time/>
+  revokeConfirm: このキーを取り消しますか？
+  revokeBody: このキーを使っているものはただちに動作しなくなります。
+  credentials:
+    title: 認証情報を保存してください
+    warnTitle: クライアントシークレットは一度しか表示されません
+    warnBody: 今すぐ CI のシークレットストアに保存してください。
+    comment: HCP API 用：組織 {{org}}、プロジェクト {{project}}
+    done: 完了
+
+newOrg:
+  title: 新しい組織
+  intro: あなたがオーナーになります。<code>default-project</code> も同時に作成されます。
+  create: 組織を作成

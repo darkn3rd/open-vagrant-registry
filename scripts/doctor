@@ -1,0 +1,924 @@
+#!/usr/bin/env bash
+# Check that this machine can build, test and run open-vagrant-registry.
+# Read-only: it reports what is missing or misconfigured and prints the
+# commands that fix it for this platform (macOS, Debian/Ubuntu, Arch,
+# Fedora, openSUSE, or Windows under Git Bash).
+#
+#   scripts/doctor                     (or: mise run doctor, make doctor)
+#   scripts/doctor -o doctor.md        # also write the report as Markdown
+#   scripts/doctor -c ovr.yaml         # also load a config file (or OVR_CONFIG)
+#
+# The server settings checked are the OVR_* variables in this shell, as
+# ovr serve would see them: run it from the shell you start the server in
+# (after . deploy/dev/env.sh, for the dev stack). A config file is loaded
+# with ovr config, which reports bad values and unreachable Consul or etcd.
+#
+# Exit status is 1 if any check fails; warnings do not fail it.
+
+set -u -o pipefail
+
+usage() {
+  sed -n '2,16s/^# \{0,1\}//p' "$0"
+  exit "${1:-0}"
+}
+
+REPORT=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    -o|--output) [ $# -ge 2 ] || usage 2; REPORT=$2; shift 2 ;;
+    --output=*)  REPORT=${1#*=}; shift ;;
+    -c|--config) [ $# -ge 2 ] || usage 2; export OVR_CONFIG=$2; shift 2 ;;
+    --config=*)  export OVR_CONFIG=${1#*=}; shift ;;
+    -h|--help)   usage 0 ;;
+    *)           echo "doctor: unknown argument: $1" >&2; usage 2 ;;
+  esac
+done
+
+cd "$(dirname "$0")/.." || exit 1
+
+# --- output -----------------------------------------------------------------
+
+GREEN="" RED="" ORANGE="" HEADING="" RESET=""
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  GREEN=$'\033[32m' RED=$'\033[31m' HEADING=$'\033[1;36m' RESET=$'\033[0m'
+  if [ "$(tput colors 2>/dev/null || echo 8)" -ge 256 ]; then
+    ORANGE=$'\033[38;5;214m'
+  else
+    ORANGE=$'\033[33m'
+  fi
+fi
+
+if [ -n "$REPORT" ]; then
+  : > "$REPORT" || { echo "doctor: cannot write $REPORT" >&2; exit 2; }
+fi
+md() { [ -z "$REPORT" ] || printf '%s\n' "$1" >> "$REPORT"; }
+
+ERRORS=0 WARNINGS=0 FIXES=()
+ok()      { printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$1"; md "- ✓ $1"; }
+warn()    { printf '  %s⚠%s %s\n' "$ORANGE" "$RESET" "$1"; md "- ⚠ $1"; WARNINGS=$((WARNINGS + 1)); }
+fail()    { printf '  %s✗%s %s\n' "$RED" "$RESET" "$1"; md "- ✗ $1"; ERRORS=$((ERRORS + 1)); }
+note()    { printf '    %s\n' "$1"; md "  - $1"; }
+fix()     { FIXES+=("$1"); }
+section() { printf '\n%s=== %s ===%s\n' "$HEADING" "$1" "$RESET"; md ""; md "## $1"; md ""; }
+
+have() { command -v "$1" >/dev/null 2>&1; }
+# First dotted version number in a string: "go version go1.26.5" -> 1.26.5
+version_of() { printf '%s\n' "$1" | grep -Eo '[0-9]+(\.[0-9]+)+' | head -1; }
+# True when dotted version $1 is at least $2.
+at_least() {
+  awk -v a="$1" -v b="$2" 'BEGIN {
+    n = split(a, x, "."); m = split(b, y, ".")
+    for (i = 1; i <= (n > m ? n : m); i++) {
+      if (x[i] + 0 > y[i] + 0) exit 0
+      if (x[i] + 0 < y[i] + 0) exit 1
+    }
+    exit 0 }'
+}
+# Hide the password in a URL before printing it.
+redact() { printf '%s\n' "$1" | sed -E 's#(://[^:/@]*):[^@/]*@#\1:***@#'; }
+# host:port of a URL, with a default port.
+url_hostport() {
+  local rest=${1#*://}
+  rest=${rest%%[/?#]*}
+  rest=${rest##*@}
+  case $rest in
+    *:*) echo "$rest" ;;
+    *)   echo "$rest:$2" ;;
+  esac
+}
+# Value of one query parameter.
+query_param() {
+  case $1 in *\?*) ;; *) return ;; esac
+  printf '%s\n' "${1#*\?}" | tr '&' '\n' | sed -n "s/^$2=//p" | head -1
+}
+# Is a TCP port accepting connections? Gives up after 3 seconds.
+port_open() {
+  ( exec 3<>"/dev/tcp/$1/$2" ) 2>/dev/null &
+  local pid=$! timer rc
+  ( sleep 3; kill "$pid" 2>/dev/null ) 2>/dev/null &
+  timer=$!
+  wait "$pid" 2>/dev/null; rc=$?
+  kill "$timer" 2>/dev/null; wait "$timer" 2>/dev/null
+  return $rc
+}
+# Can a directory be written, or created and then written?
+dir_writable() {
+  local d=$1
+  while [ ! -d "$d" ]; do
+    case $d in */*) d=${d%/*}; [ -n "$d" ] || d=/ ;; *) d=. ;; esac
+  done
+  [ -w "$d" ]
+}
+is_local_host() { case ${1%%:*} in localhost|127.*|::1|\[::1\]) return 0 ;; esac; return 1; }
+
+# --- platform ---------------------------------------------------------------
+
+# Sets HOST_OS (macos|linux|windows|other), HOST_ARCH, PKG and PLATFORM.
+detect_platform() {
+  local s m id like
+  s=$(uname -s) m=$(uname -m)
+  PKG=unknown
+  case $m in
+    arm64|aarch64) HOST_ARCH=arm64 ;;
+    x86_64|amd64)  HOST_ARCH=amd64 ;;
+    *)             HOST_ARCH=$m ;;
+  esac
+  case $s in
+    Darwin)
+      HOST_OS=macos PKG=brew PLATFORM="macOS ($HOST_ARCH)" ;;
+    Linux)
+      HOST_OS=linux
+      id=$( (. /etc/os-release 2>/dev/null; echo "${ID:-}") )
+      like=$( (. /etc/os-release 2>/dev/null; echo "${ID_LIKE:-}") )
+      case " $id $like " in
+        *" debian "*|*" ubuntu "*)            PKG=apt ;;
+        *" arch "*)                           PKG=pacman ;;
+        *" fedora "*|*" rhel "*|*" centos "*) PKG=dnf ;;
+        *" suse "*|*" opensuse "*)            PKG=zypper ;;
+      esac
+      PLATFORM="Linux, $( (. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-$id}") ) ($HOST_ARCH)"
+      grep -qi microsoft /proc/version 2>/dev/null && PLATFORM="$PLATFORM under WSL2" ;;
+    MINGW*|MSYS*|CYGWIN*)
+      HOST_OS=windows PLATFORM="Windows, $s ($HOST_ARCH)"
+      if have winget; then PKG=winget
+      elif have choco; then PKG=choco
+      elif have scoop; then PKG=scoop; fi ;;
+    *)
+      HOST_OS=other PLATFORM="$s ($HOST_ARCH)" ;;
+  esac
+  EXE=""
+  [ "$HOST_OS" = windows ] && EXE=.exe
+}
+
+# Does mise manage this tool here (mise.toml pins it)?
+mise_pins() { have mise && [ -f mise.toml ] && grep -Eq "^[[:space:]]*$1[[:space:]]*=" mise.toml; }
+
+# The install command for one requirement on this platform.
+install_hint() {
+  if mise_pins "$1"; then echo "mise install"; return; fi
+  case "$PKG:$1" in
+    pacman:mise)     echo "sudo pacman -S mise" ;;
+    apt:mise|dnf:mise|zypper:mise) echo "curl https://mise.run | sh   # or see https://mise.jdx.dev/installing-mise.html" ;;
+    brew:go)         echo "brew install go" ;;
+    brew:node)       echo "brew install node" ;;
+    brew:make)       echo "xcode-select --install" ;;
+    brew:docker)     echo "brew install --cask docker   # Docker Desktop" ;;
+    brew:vagrant)    echo "brew install --cask hashicorp/tap/hashicorp-vagrant" ;;
+    brew:*)          echo "brew install $1" ;;
+
+    apt:go)          echo "install Go $GO_NEED or later from https://go.dev/dl/ (Debian/Ubuntu's golang package is usually older), or use mise" ;;
+    apt:node)        echo "install Node $NODE_MIN or later from https://nodejs.org/en/download (the distro package is usually older), or use mise" ;;
+    apt:docker)      echo "sudo apt-get install docker.io docker-compose-v2 && sudo usermod -aG docker \$USER   # then log out and back in" ;;
+    apt:vagrant)     echo "sudo apt-get install vagrant   # from HashiCorp's apt repository: https://developer.hashicorp.com/vagrant/install" ;;
+    apt:*)           echo "sudo apt-get install $1" ;;
+
+    pacman:go)       echo "sudo pacman -S go" ;;
+    pacman:node)     echo "sudo pacman -S nodejs npm" ;;
+    pacman:docker)   echo "sudo pacman -S docker docker-compose && sudo systemctl enable --now docker" ;;
+    pacman:vagrant)  echo "install vagrant from the AUR or https://developer.hashicorp.com/vagrant/install" ;;
+    pacman:*)        echo "sudo pacman -S $1" ;;
+
+    dnf:go)          echo "sudo dnf install golang" ;;
+    dnf:node)        echo "sudo dnf install nodejs npm" ;;
+    dnf:docker)      echo "install Docker Engine: https://docs.docker.com/engine/install/fedora/" ;;
+    dnf:vagrant)     echo "sudo dnf install vagrant   # from HashiCorp's repository: https://developer.hashicorp.com/vagrant/install" ;;
+    dnf:*)           echo "sudo dnf install $1" ;;
+
+    zypper:node)     echo "sudo zypper install nodejs npm" ;;
+    zypper:*)        echo "sudo zypper install $1" ;;
+
+    winget:go)       echo "winget install GoLang.Go" ;;
+    winget:node)     echo "winget install OpenJS.NodeJS" ;;
+    winget:git)      echo "winget install Git.Git" ;;
+    winget:mise)     echo "winget install jdx.mise" ;;
+    winget:make)     echo "winget install ezwinports.make   # optional: mise run <task> needs no make" ;;
+    winget:docker)   echo "winget install Docker.DockerDesktop" ;;
+    winget:vagrant)  echo "winget install Hashicorp.Vagrant" ;;
+    winget:curl)     echo "curl ships with Git for Windows: reinstall it, or winget install cURL.cURL" ;;
+
+    choco:go)        echo "choco install golang" ;;
+    choco:node)      echo "choco install nodejs" ;;
+    choco:make)      echo "choco install make   # optional: mise run <task> needs no make" ;;
+    choco:docker)    echo "choco install docker-desktop" ;;
+    choco:*)         echo "choco install $1" ;;
+
+    scoop:node)      echo "scoop install nodejs" ;;
+    scoop:docker)    echo "install Docker Desktop: https://docs.docker.com/desktop/setup/install/windows-install/" ;;
+    scoop:*)         echo "scoop install $1" ;;
+
+    *:mise)
+      if [ "$HOST_OS" = windows ]; then echo "winget install jdx.mise   # or see https://mise.jdx.dev/installing-mise.html"
+      else echo "curl https://mise.run | sh   # or see https://mise.jdx.dev/installing-mise.html"; fi ;;
+    *:go)            echo "install Go $GO_NEED or later from https://go.dev/dl/" ;;
+    *:node)          echo "install Node $NODE_MIN or later from https://nodejs.org/en/download" ;;
+    *:docker)        echo "install Docker: https://docs.docker.com/get-started/get-docker/" ;;
+    *:vagrant)       echo "install Vagrant: https://developer.hashicorp.com/vagrant/install" ;;
+    *)               echo "install $1 with your package manager" ;;
+  esac
+}
+
+# --- checks -----------------------------------------------------------------
+
+GO_NEED=$(sed -n 's/^go \([0-9.]*\).*/\1/p' go.mod 2>/dev/null)
+GO_NEED=${GO_NEED:-1.26}
+# Vite 8 needs Node 20.19+ or 22.12+; the project uses 22 or later.
+NODE_MIN=22.12
+# Vagrant 2.4 is the first that reads HCP_CLIENT_ID/HCP_CLIENT_SECRET and
+# box architectures.
+VAGRANT_MIN=2.4
+
+check_platform() {
+  section "Platform"
+  ok "$PLATFORM"
+  case $HOST_OS in
+    other) warn "unrecognised platform: install hints below are generic" ;;
+    linux) [ "$PKG" = unknown ] && warn "unrecognised Linux distribution: install hints below are generic" ;;
+    windows) [ "$PKG" = unknown ] && warn "no winget, Chocolatey or Scoop found: install hints below are generic" ;;
+  esac
+  return 0
+}
+
+# A tool that mise installed but this shell cannot see: mise run puts it on
+# PATH, a plain shell needs mise activated.
+mise_has_but_not_on_path() {
+  have mise && [ -f mise.toml ] && mise which "$1" >/dev/null 2>&1
+}
+
+check_tools() {
+  section "Tools"
+  local v
+
+  if have mise; then
+    ok "mise $(version_of "$(mise --version 2>/dev/null)") (installs Go and Node from mise.toml)"
+  else
+    warn "mise not found (optional: mise install sets up the Go and Node this project pins)"
+    fix "$(install_hint mise)"
+  fi
+
+  if have go; then
+    v=$(version_of "$(go version 2>/dev/null)")
+    if at_least "$v" "$GO_NEED"; then
+      ok "go $v"
+    elif at_least "$v" 1.21 && [ "$(go env GOTOOLCHAIN 2>/dev/null)" != local ]; then
+      warn "go $v is older than $GO_NEED (go.mod); go will download go $GO_NEED on first use"
+      fix "$(install_hint go)"
+    else
+      fail "go $v (need $GO_NEED or later, from go.mod)"
+      fix "$(install_hint go)"
+    fi
+  elif mise_has_but_not_on_path go; then
+    warn "go is installed by mise but not on this shell's PATH"
+    fix "mise run doctor   # runs with mise's tools; or activate mise in your shell: https://mise.jdx.dev/getting-started.html"
+  else
+    fail "go not found (need $GO_NEED or later)"
+    fix "$(install_hint go)"
+  fi
+
+  if have node; then
+    v=$(version_of "$(node --version 2>/dev/null)")
+    if at_least "$v" "$NODE_MIN"; then ok "node $v"
+    else fail "node $v (need $NODE_MIN or later for Vite)"; fix "$(install_hint node)"; fi
+    if have npm; then ok "npm $(version_of "$(npm --version 2>/dev/null)")"
+    else fail "npm not found (it ships with Node)"; fix "$(install_hint node)"; fi
+  elif mise_has_but_not_on_path node; then
+    warn "node is installed by mise but not on this shell's PATH"
+    fix "mise run doctor   # runs with mise's tools; or activate mise in your shell: https://mise.jdx.dev/getting-started.html"
+  else
+    fail "node not found (need $NODE_MIN or later to build the UI)"
+    fix "$(install_hint node)"
+  fi
+
+  have git && ok "git $(version_of "$(git --version 2>/dev/null)")" \
+    || { fail "git not found"; fix "$(install_hint git)"; }
+  have curl && ok "curl" \
+    || { warn "curl not found (this check uses it to reach the identity provider and storage)"; fix "$(install_hint curl)"; }
+  if have make; then
+    ok "make"
+  else
+    warn "make not found (optional: the mise tasks do the same)"
+    fix "$(install_hint make)"
+  fi
+}
+
+check_project() {
+  section "Project"
+  local pinned newest
+
+  if [ -f mise.toml ]; then
+    pinned=$(sed -n 's/^[[:space:]]*go[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' mise.toml | head -1)
+    if [ -n "$pinned" ] && [ "$pinned" != "$GO_NEED" ]; then
+      warn "mise.toml pins go $pinned but go.mod asks for $GO_NEED"
+      fix "set go = \"$GO_NEED\" under [tools] in mise.toml"
+    fi
+  fi
+
+  if have go; then
+    # Offline, so only what is already in the module cache counts.
+    if GOFLAGS=-mod=readonly GOPROXY=off go list -deps ./cmd/ovr >/dev/null 2>&1; then
+      ok "Go modules downloaded"
+    else
+      fail "Go modules are not all in the module cache"
+      fix "go mod download   # or: mise run deps"
+    fi
+  fi
+
+  if [ ! -d ui/node_modules ]; then
+    fail "UI packages not installed (ui/node_modules)"
+    fix "npm ci --prefix ui   # or: mise run deps"
+  elif [ ui/package-lock.json -nt ui/node_modules/.package-lock.json ]; then
+    warn "UI packages are older than ui/package-lock.json"
+    fix "npm ci --prefix ui   # or: mise run deps"
+  else
+    ok "UI packages installed"
+  fi
+
+  if [ ! -f internal/web/dist/index.html ]; then
+    warn "UI not built: the server shows a \"UI not built\" page"
+    fix "mise run ui   # or: make ui"
+  else
+    newest=$(find ui/src ui/index.html ui/vite.config.ts -newer internal/web/dist/index.html -type f 2>/dev/null | head -1)
+    if [ -n "$newest" ]; then
+      warn "built UI is older than $newest"
+      fix "mise run ui   # or: make ui"
+    else
+      ok "UI built (internal/web/dist)"
+    fi
+  fi
+
+  if [ ! -f "bin/ovr$EXE" ]; then
+    warn "server not built (bin/ovr$EXE); go run ./cmd/ovr works too"
+    fix "mise run build   # or: make build"
+  else
+    newest=$(find cmd internal go.mod -newer "bin/ovr$EXE" -type f \( -name '*.go' -o -name '*.sql' -o -name go.mod -o -path '*/web/dist/*' \) 2>/dev/null | head -1)
+    if [ -n "$newest" ]; then
+      warn "bin/ovr$EXE is older than $newest"
+      fix "mise run build   # or: make build"
+    else
+      ok "server built (bin/ovr$EXE)"
+    fi
+  fi
+}
+
+check_duration() {
+  local name=$1 v
+  eval "v=\${$name:-}"
+  [ -n "$v" ] || return 0
+  if printf '%s\n' "$v" | grep -Eq '^([0-9]+(\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$'; then
+    ok "$name=$v"
+  else
+    fail "$name=$v is not a duration (use e.g. 90m, 1h or 12h)"
+    fix "export $name=1h   # Go duration: ns, us, ms, s, m, h"
+  fi
+}
+
+check_listen() {
+  local listen=${OVR_LISTEN:-:8080} host port
+  port=${listen##*:} host=${listen%:*}
+  case $port in ''|*[!0-9]*)
+    fail "OVR_LISTEN=$listen is not host:port or :port"
+    fix "export OVR_LISTEN=:8080"
+    return ;;
+  esac
+  [ -n "$host" ] && [ "$host" != 0.0.0.0 ] || host=127.0.0.1
+  if port_open "$host" "$port"; then
+    if have curl && curl -fsS --max-time 3 "http://$host:$port/ovr/v1/me" 2>/dev/null | grep -q login_enabled; then
+      ok "open-vagrant-registry is already running on $listen"
+    else
+      warn "something else is listening on $listen: ovr serve will fail to start"
+      fix "export OVR_LISTEN=:8081   # or stop what is using port $port"
+    fi
+  else
+    ok "listen address $listen is free"
+  fi
+}
+
+check_observability() {
+  case $(printf '%s' "${OVR_LOG_FORMAT:-text}" | tr '[:upper:]' '[:lower:]') in
+    text|json) ok "log format ${OVR_LOG_FORMAT:-text}" ;;
+    *) fail "OVR_LOG_FORMAT=$OVR_LOG_FORMAT is not text or json"; fix "export OVR_LOG_FORMAT=json" ;;
+  esac
+  case $(printf '%s' "${OVR_LOG_LEVEL:-info}" | tr '[:upper:]' '[:lower:]') in
+    debug|info|warn|error) ok "log level ${OVR_LOG_LEVEL:-info}" ;;
+    *) fail "OVR_LOG_LEVEL=$OVR_LOG_LEVEL is not debug, info, warn or error"; fix "export OVR_LOG_LEVEL=info" ;;
+  esac
+
+  case ${OVR_METRICS:-true} in
+    0|f|F|FALSE|false|False) note "metrics are off (OVR_METRICS=$OVR_METRICS)"; return ;;
+    1|t|T|TRUE|true|True) ;;
+    *) fail "OVR_METRICS=$OVR_METRICS is not true or false"; fix "export OVR_METRICS=true"; return ;;
+  esac
+  local listen=${OVR_METRICS_LISTEN:-} host port
+  if [ -z "$listen" ]; then
+    note "metrics are served on ${OVR_LISTEN:-:8080}/metrics; set OVR_METRICS_LISTEN to keep them off the public port"
+    return
+  fi
+  port=${listen##*:} host=${listen%:*}
+  case $port in ''|*[!0-9]*)
+    fail "OVR_METRICS_LISTEN=$listen is not host:port or :port"
+    fix "export OVR_METRICS_LISTEN=127.0.0.1:9090"
+    return ;;
+  esac
+  if [ "$listen" = "${OVR_LISTEN:-:8080}" ]; then
+    fail "OVR_METRICS_LISTEN is the same address as OVR_LISTEN"
+    fix "export OVR_METRICS_LISTEN=127.0.0.1:9090"
+    return
+  fi
+  [ -n "$host" ] && [ "$host" != 0.0.0.0 ] || host=127.0.0.1
+  if port_open "$host" "$port"; then
+    if have curl && curl -fsS --max-time 3 "http://$host:$port/metrics" 2>/dev/null | grep -q '^ovr_http_requests_total'; then
+      ok "open-vagrant-registry metrics are already served on $listen"
+    else
+      warn "something else is listening on $listen: ovr serve will fail to start"
+      fix "export OVR_METRICS_LISTEN=127.0.0.1:9091   # or stop what is using port $port"
+    fi
+  else
+    ok "metrics address $listen is free"
+  fi
+}
+
+# Mirrors obs.TracingFromEnv: tracing is on when OTEL_TRACES_EXPORTER names an
+# exporter or an OTLP endpoint is set, unless OTEL_SDK_DISABLED is true.
+check_tracing() {
+  case ${OTEL_SDK_DISABLED:-false} in
+    1|t|T|TRUE|true|True) note "tracing is off (OTEL_SDK_DISABLED=$OTEL_SDK_DISABLED)"; return ;;
+    0|f|F|FALSE|false|False) ;;
+    *) fail "OTEL_SDK_DISABLED=$OTEL_SDK_DISABLED is not true or false"; fix "unset OTEL_SDK_DISABLED"; return ;;
+  esac
+  local exporter endpoint protocol hp
+  exporter=$(printf '%s' "${OTEL_TRACES_EXPORTER:-}" | tr '[:upper:]' '[:lower:]')
+  endpoint=${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-${OTEL_EXPORTER_OTLP_ENDPOINT:-}}
+  case $exporter in
+    none) note "tracing is off (OTEL_TRACES_EXPORTER=none)"; return ;;
+    '')
+      if [ -z "$endpoint" ]; then
+        note "tracing is off; set OTEL_EXPORTER_OTLP_ENDPOINT to send traces to a collector"
+        return
+      fi
+      exporter=otlp ;;
+    otlp|console) ;;
+    *)
+      fail "OTEL_TRACES_EXPORTER=$OTEL_TRACES_EXPORTER is not otlp, console or none"
+      fix "export OTEL_TRACES_EXPORTER=otlp"
+      return ;;
+  esac
+  if [ "$exporter" = console ]; then
+    ok "tracing on: spans are printed to stderr (OTEL_TRACES_EXPORTER=console)"
+    return
+  fi
+  protocol=${OTEL_EXPORTER_OTLP_TRACES_PROTOCOL:-${OTEL_EXPORTER_OTLP_PROTOCOL:-http/protobuf}}
+  case $protocol in
+    grpc) hp=localhost:4317 ;;
+    http/protobuf) hp=localhost:4318 ;;
+    *)
+      fail "OTEL_EXPORTER_OTLP_PROTOCOL=$protocol is not grpc or http/protobuf"
+      fix "export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf"
+      return ;;
+  esac
+  if [ -n "$endpoint" ]; then
+    case $endpoint in https://*) hp=$(url_hostport "$endpoint" 443) ;; *) hp=$(url_hostport "$endpoint" 80) ;; esac
+  fi
+  if port_open "${hp%:*}" "${hp##*:}"; then
+    ok "tracing on: OTLP $protocol to ${endpoint:-$hp}"
+  else
+    warn "tracing on, but nothing answers at $hp (OTLP $protocol): spans will be dropped"
+    fix "start an OpenTelemetry collector on $hp, or export OTEL_EXPORTER_OTLP_ENDPOINT=http://collector:${hp##*:}"
+  fi
+  [ -z "${OTEL_TRACES_SAMPLER:-}" ] || note "sampler: $OTEL_TRACES_SAMPLER${OTEL_TRACES_SAMPLER_ARG:+ ($OTEL_TRACES_SAMPLER_ARG)}"
+}
+
+# Mirrors config.loadRUM, then checks that a browser on OVR_PUBLIC_URL may
+# send to OVR_RUM_URL. Never prints the client token.
+check_rum() {
+  local provider url origin hp v code allow
+  provider=$(printf '%s' "${OVR_RUM_PROVIDER:-}" | tr '[:upper:]' '[:lower:]')
+  for v in OVR_RUM_SESSION_SAMPLE_RATE OVR_RUM_REPLAY_SAMPLE_RATE; do
+    [ -n "${!v:-}" ] || continue
+    if ! awk -v x="${!v}" 'BEGIN { exit !(x ~ /^[0-9]+([.][0-9]+)?$/ && x <= 100) }'; then
+      fail "$v=${!v} is not a percentage from 0 to 100"
+      fix "export $v=100"
+    fi
+  done
+  case $(printf '%s' "${OVR_RUM_PRIVACY:-mask-user-input}" | tr '[:upper:]' '[:lower:]') in
+    allow|mask-user-input|mask) ;;
+    *) fail "OVR_RUM_PRIVACY=$OVR_RUM_PRIVACY is not allow, mask-user-input or mask"; fix "export OVR_RUM_PRIVACY=mask-user-input" ;;
+  esac
+  case $provider in
+    ''|none) note "UI monitoring (RUM) is off; set OVR_RUM_PROVIDER to openobserve, faro or otel"; return ;;
+    openobserve|faro|otel) ;;
+    *)
+      fail "OVR_RUM_PROVIDER=$OVR_RUM_PROVIDER is not openobserve, faro, otel or none"
+      fix "export OVR_RUM_PROVIDER=openobserve"
+      return ;;
+  esac
+  url=${OVR_RUM_URL:-}
+  case $url in
+    http://*|https://*) ;;
+    '') fail "OVR_RUM_URL is unset; OVR_RUM_PROVIDER=$provider needs it"; fix "export OVR_RUM_URL=https://rum.example.com"; return ;;
+    *) fail "OVR_RUM_URL=$url is not an http or https URL"; return ;;
+  esac
+  if [ "$provider" = openobserve ] && [ -z "${OVR_RUM_CLIENT_TOKEN:-}" ]; then
+    fail "OVR_RUM_CLIENT_TOKEN is unset; OpenObserve needs its RUM token (Data sources > Real User Monitoring), not the ingestion passcode"
+    fix "export OVR_RUM_CLIENT_TOKEN=<RUM token from OpenObserve>"
+    return
+  fi
+  case $url in https://*) hp=$(url_hostport "$url" 443) ;; *) hp=$(url_hostport "$url" 80) ;; esac
+  if ! port_open "${hp%:*}" "${hp##*:}"; then
+    warn "UI monitoring ($provider) is on, but nothing answers at $hp: browsers will drop the data"
+    return
+  fi
+  # The SDK posts across origins: the receiver has to allow this one.
+  origin=${OVR_PUBLIC_URL:-http://localhost:8080}
+  origin=$(printf '%s' "$origin" | sed -E 's#^(https?://[^/]+).*#\1#')
+  [ "$provider" != openobserve ] || url="${url%/}/rum/v1/${OVR_RUM_ORG:-default}/rum"
+  if have curl; then
+    allow=$(curl -s -o /dev/null -D - -m 5 -X OPTIONS -H "Origin: $origin" -H 'Access-Control-Request-Method: POST' \
+      -H 'Access-Control-Request-Headers: content-type' "$url" 2>/dev/null |
+      tr -d '\r' | sed -n 's/^[Aa]ccess-[Cc]ontrol-[Aa]llow-[Oo]rigin: *//p' | head -1)
+    if [ "$allow" = '*' ] || [ "$allow" = "$origin" ]; then
+      ok "UI monitoring on: $provider at ${OVR_RUM_URL%/} accepts browsers from $origin"
+    else
+      warn "UI monitoring on, but $url does not allow requests from $origin (CORS): browsers will drop the data"
+      case $provider in
+        openobserve) fix "start OpenObserve with ZO_CORS_ALLOWED_ORIGINS=$origin" ;;
+        *) fix "allow the origin $origin in the CORS settings of the $provider receiver" ;;
+      esac
+    fi
+  else
+    ok "UI monitoring on: $provider at ${OVR_RUM_URL%/}"
+  fi
+  code=${OVR_RUM_REPLAY_SAMPLE_RATE:-0}
+  if [ "$provider" = openobserve ] && [ "$code" != 0 ]; then
+    note "session replay records $code% of tracked sessions (privacy: ${OVR_RUM_PRIVACY:-mask-user-input})"
+  fi
+}
+
+check_public_url() {
+  local url=${OVR_PUBLIC_URL:-http://localhost:8080} hp
+  case $url in
+    http://*|https://*) ;;
+    *)
+      fail "OVR_PUBLIC_URL=$url must start with http:// or https://"
+      fix "export OVR_PUBLIC_URL=https://boxes.example.com"
+      return ;;
+  esac
+  hp=$(url_hostport "$url" 80)
+  case $url in
+    http://*)
+      if is_local_host "$hp"; then
+        ok "public URL $url"
+      else
+        warn "public URL $url is plain http: tokens and session cookies cross the network unencrypted"
+        fix "serve open-vagrant-registry behind TLS and set OVR_PUBLIC_URL=https://..."
+      fi ;;
+    *) ok "public URL $url" ;;
+  esac
+  [ -n "${OVR_PUBLIC_URL:-}" ] || note "OVR_PUBLIC_URL is unset: download, upload and sign-in links point at localhost"
+}
+
+check_database() {
+  local url=${OVR_DATABASE_URL:-sqlite://ovr.db} path hp
+  case $url in
+    sqlite:*)
+      path=${url#sqlite://}; path=${path#sqlite:}
+      if [ "$path" = ":memory:" ]; then
+        warn "database is in memory: everything is lost when the server stops"
+        fix "export OVR_DATABASE_URL=sqlite://ovr.db"
+      elif dir_writable "$(dirname "$path")"; then
+        ok "database: SQLite at $path"
+      else
+        fail "database: cannot write SQLite file $path"
+        fix "export OVR_DATABASE_URL=sqlite:///a/writable/dir/ovr.db"
+      fi ;;
+    postgres://*|postgresql://*)
+      hp=$(url_hostport "$url" 5432)
+      if port_open "${hp%:*}" "${hp##*:}"; then
+        ok "database: PostgreSQL at $hp is reachable ($(redact "$url"))"
+      else
+        fail "database: cannot reach PostgreSQL at $hp"
+        if [ "$hp" = localhost:5432 ] && [ -f deploy/dev/compose.yaml ]; then
+          fix "docker compose -f deploy/dev/compose.yaml up -d postgres   # the dev database"
+        else
+          fix "start PostgreSQL at $hp, or check OVR_DATABASE_URL"
+        fi
+      fi ;;
+    *)
+      fail "OVR_DATABASE_URL must start with sqlite:// or postgres:// (it is $(redact "$url"))"
+      fix "export OVR_DATABASE_URL=sqlite://ovr.db" ;;
+  esac
+}
+
+check_storage() {
+  local url=${OVR_STORAGE_URL:-./data/boxes} bucket endpoint region
+  case $url in
+    *://*) ;;
+    *)
+      if dir_writable "$url"; then ok "storage: directory $url"
+      else fail "storage: cannot write directory $url"; fix "export OVR_STORAGE_URL=/a/writable/dir"; fi
+      [ "${OVR_STORAGE_PROXY:-}" = "" ] || note "a directory is always served through the server; OVR_STORAGE_PROXY has no effect"
+      return ;;
+  esac
+  case $url in
+    s3://*)
+      bucket=${url#s3://}; bucket=${bucket%%[/?]*}
+      endpoint=$(query_param "$url" endpoint)
+      region=$(query_param "$url" region)
+      ok "storage: S3 bucket \"$bucket\"${endpoint:+ at $endpoint}"
+      if [ -n "${AWS_ACCESS_KEY_ID:-}" ] && [ -n "${AWS_SECRET_ACCESS_KEY:-}" ]; then
+        ok "S3 credentials from AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY"
+      elif [ -n "${AWS_ACCESS_KEY_ID:-}" ] || [ -n "${AWS_SECRET_ACCESS_KEY:-}" ]; then
+        fail "only one of AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY is set"
+        fix "export both AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY"
+      elif [ -n "${AWS_PROFILE:-}" ] || [ -f "${AWS_SHARED_CREDENTIALS_FILE:-$HOME/.aws/credentials}" ]; then
+        ok "S3 credentials from the AWS profile${AWS_PROFILE:+ $AWS_PROFILE}"
+      elif [ -n "$endpoint" ]; then
+        fail "no S3 credentials for $endpoint"
+        fix "export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...   # the dev stack: . deploy/dev/env.sh"
+      else
+        warn "no AWS credentials in the environment or ~/.aws (fine on EC2/EKS with an instance or pod role)"
+        fix "export AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=...   # or aws configure"
+      fi
+      if [ -n "$endpoint" ] && [ -z "$region" ]; then
+        warn "S3 endpoint without region=: signing may fail"
+        fix "add &region=us-east-1 to OVR_STORAGE_URL (or the region the store is set up with; Garage uses garage)"
+      fi
+      if [ -n "$endpoint" ] && have curl; then
+        if curl -s -o /dev/null --max-time 5 "$endpoint"; then
+          ok "S3 endpoint $endpoint is reachable"
+          if [ "${OVR_STORAGE_PROXY:-}" != true ] && [ "${OVR_STORAGE_PROXY:-}" != 1 ] && is_local_host "$(url_hostport "$endpoint" 80)" \
+             && ! is_local_host "$(url_hostport "${OVR_PUBLIC_URL:-http://localhost}" 80)"; then
+            warn "S3 endpoint is on localhost but the public URL is not: Vagrant on other machines cannot follow presigned links"
+            fix "use an endpoint clients can reach, or export OVR_STORAGE_PROXY=true"
+          fi
+        else
+          fail "cannot reach S3 endpoint $endpoint"
+          if [ "$(url_hostport "$endpoint" 80)" = localhost:9000 ] && [ -f deploy/dev/compose.yaml ]; then
+            fix "docker compose -f deploy/dev/compose.yaml up -d rustfs s3-init   # the dev S3 store"
+          else
+            fix "check the endpoint in OVR_STORAGE_URL"
+          fi
+        fi
+      fi
+      if have aws; then
+        if aws s3api head-bucket --bucket "$bucket" ${endpoint:+--endpoint-url "$endpoint"} ${region:+--region "$region"} >/dev/null 2>&1; then
+          ok "bucket \"$bucket\" exists and these credentials can reach it"
+        else
+          fail "bucket \"$bucket\" does not exist or these credentials cannot reach it"
+          fix "aws s3 mb s3://$bucket${endpoint:+ --endpoint-url $endpoint}   # if it does not exist yet"
+        fi
+      else
+        note "install the AWS CLI to also check that the bucket exists"
+      fi ;;
+    azblob://*)
+      ok "storage: Azure Blob container ${url#azblob://}"
+      if [ -n "${AZURE_STORAGE_ACCOUNT:-}" ]; then ok "AZURE_STORAGE_ACCOUNT=$AZURE_STORAGE_ACCOUNT"
+      else fail "AZURE_STORAGE_ACCOUNT is not set"; fix "export AZURE_STORAGE_ACCOUNT=... (and AZURE_STORAGE_KEY, or sign in with az login)"; fi ;;
+    gs://*)
+      ok "storage: Google Cloud Storage bucket ${url#gs://}"
+      if [ -n "${GOOGLE_APPLICATION_CREDENTIALS:-}" ] || [ -f "$HOME/.config/gcloud/application_default_credentials.json" ] \
+         || [ -f "${APPDATA:-/nonexistent}/gcloud/application_default_credentials.json" ]; then
+        ok "Google credentials found"
+      else
+        warn "no Google credentials found (fine on GCE/GKE with a service account)"
+        fix "gcloud auth application-default login   # or export GOOGLE_APPLICATION_CREDENTIALS=key.json"
+      fi ;;
+    file://*)
+      if dir_writable "${url#file://}"; then ok "storage: directory ${url#file://}"
+      else fail "storage: cannot write directory ${url#file://}"; fix "export OVR_STORAGE_URL=/a/writable/dir"; fi ;;
+    mem://*)
+      warn "storage is in memory: box files are lost when the server stops"
+      fix "export OVR_STORAGE_URL=./data/boxes" ;;
+    *)
+      fail "OVR_STORAGE_URL scheme not supported: $(redact "$url") (use a directory, s3://, azblob://, gs:// or file://)"
+      fix "export OVR_STORAGE_URL=./data/boxes" ;;
+  esac
+}
+
+check_oidc() {
+  local issuer=${OVR_OIDC_ISSUER:-} id=${OVR_OIDC_CLIENT_ID:-} conf got
+  if [ -z "$issuer" ] && [ -z "$id" ]; then
+    warn "OIDC sign-in is not configured: the UI is read-only and only service principals can write"
+    fix "export OVR_OIDC_ISSUER=... OVR_OIDC_CLIENT_ID=... OVR_OIDC_CLIENT_SECRET=...   # the dev stack (Dex): . deploy/dev/env.sh"
+    return
+  fi
+  if [ -z "$issuer" ] || [ -z "$id" ]; then
+    fail "OIDC needs both OVR_OIDC_ISSUER and OVR_OIDC_CLIENT_ID (only one is set)"
+    fix "export OVR_OIDC_ISSUER=... OVR_OIDC_CLIENT_ID=..."
+    return
+  fi
+  ok "OIDC client $id at $issuer"
+  [ -n "${OVR_OIDC_CLIENT_SECRET:-}" ] \
+    || warn "OVR_OIDC_CLIENT_SECRET is not set (only works if the provider treats the client as public)"
+  note "register this redirect URL with the provider: ${OVR_OIDC_REDIRECT_URL:-${OVR_PUBLIC_URL:-http://localhost:8080}/auth/callback}"
+  have curl || return
+  if ! conf=$(curl -fsS --max-time 5 "${issuer%/}/.well-known/openid-configuration" 2>/dev/null); then
+    fail "cannot fetch ${issuer%/}/.well-known/openid-configuration"
+    if [ "${issuer%/}" = http://localhost:5556/dex ] && [ -f deploy/dev/compose.yaml ]; then
+      fix "docker compose -f deploy/dev/compose.yaml up -d dex   # the dev identity provider"
+    else
+      fix "check OVR_OIDC_ISSUER: the server fetches this document at startup and will not start without it"
+    fi
+    return
+  fi
+  got=$(printf '%s\n' "$conf" | tr ',' '\n' | sed -n 's/.*"issuer"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1)
+  if [ "$got" = "$issuer" ]; then
+    ok "OIDC provider is reachable and names itself $got"
+  else
+    fail "OIDC provider names itself \"$got\", not \"$issuer\": the server will refuse to start"
+    fix "export OVR_OIDC_ISSUER=$got"
+  fi
+}
+
+# A config file, and the Consul or etcd document it names, are read by the
+# server itself: `ovr config` loads and checks them the way `ovr serve` does.
+check_config_file() {
+  local file=${OVR_CONFIG:-} out
+  [ -n "$file" ] || return
+  if [ ! -f "$file" ]; then
+    fail "config file $file (OVR_CONFIG) does not exist"
+    return
+  fi
+  if ! have go; then
+    warn "config file $file is not checked: go is not installed"
+    return
+  fi
+  if out=$(go run ./cmd/ovr config 2>&1); then
+    ok "config file loads: $(printf '%s\n' "$out" | sed -n 's/^# sources, lowest first: //p')"
+  else
+    fail "config file $file: $(printf '%s\n' "$out" | sed -n 's/^ovr: //p' | tail -1)"
+    fix "ovr --config $file config   # shows the merged settings once it loads"
+  fi
+  note "the checks below see only OVR_* and OTEL_* variables, not values from $file"
+}
+
+# The signing key: given, or generated and kept in the database, encrypted
+# when OVR_SECRETS_KEEPER names a gocloud.dev/secrets keeper. Never prints
+# the keeper URL, which can hold a key.
+check_signing_key() {
+  local keeper=${OVR_SECRETS_KEEPER:-} scheme addr hp
+  if [ -n "${OVR_SECRET_KEY:-}" ]; then
+    ok "OVR_SECRET_KEY is set"
+    return
+  fi
+  if [ -z "$keeper" ]; then
+    warn "the generated signing key is kept unencrypted in the database"
+    fix "export OVR_SECRETS_KEEPER=hashivault://ovr   # or awskms://, gcpkms://, azurekeyvault://, base64key://"
+    return
+  fi
+  scheme=${keeper%%://*}
+  case $scheme in
+    base64key)
+      ok "signing key encrypted with a local key (base64key://)"
+      note "keep a copy of that key, away from the database and its backups: without it the server does not start" ;;
+    hashivault)
+      addr=${VAULT_SERVER_URL:-${VAULT_ADDR:-}}
+      if [ -z "$addr" ]; then
+        fail "OVR_SECRETS_KEEPER uses Vault, but VAULT_ADDR is unset"
+        fix "export VAULT_ADDR=https://vault.example.com:8200 VAULT_TOKEN=..."
+      elif [ -z "${VAULT_SERVER_TOKEN:-${VAULT_TOKEN:-}}" ]; then
+        fail "OVR_SECRETS_KEEPER uses Vault, but VAULT_TOKEN is unset"
+        fix "export VAULT_TOKEN=<token allowed to use transit/encrypt and transit/decrypt for the key>"
+      else
+        case $addr in https://*) hp=$(url_hostport "$addr" 443) ;; *) hp=$(url_hostport "$addr" 80) ;; esac
+        if port_open "${hp%:*}" "${hp##*:}"; then ok "signing key encrypted with Vault Transit at $addr"
+        else fail "OVR_SECRETS_KEEPER uses Vault, but nothing answers at $hp"; fi
+      fi ;;
+    awskms|gcpkms|azurekeyvault)
+      ok "signing key encrypted with $scheme"
+      note "the server needs credentials for $scheme (the usual SDK variables or instance identity)" ;;
+    *)
+      fail "OVR_SECRETS_KEEPER is not a base64key://, hashivault://, awskms://, gcpkms:// or azurekeyvault:// URL"
+      fix "export OVR_SECRETS_KEEPER=hashivault://ovr" ;;
+  esac
+}
+
+check_config() {
+  section "Server settings (OVR_* and OTEL_* in this shell)"
+  local set_vars
+  set_vars=$(env | sed -nE 's/^((OVR|OTEL)_[A-Z_]*)=.*/\1/p' | sort | tr '\n' ' ')
+  if [ -n "$set_vars" ]; then note "set: $set_vars"
+  else note "no OVR_* or OTEL_* variables are set: checking the defaults"; fi
+  check_config_file
+
+  check_listen
+  check_public_url
+  check_database
+  check_storage
+  check_oidc
+  check_observability
+  check_tracing
+  check_rum
+
+  case ${OVR_STORAGE_PROXY:-} in
+    ''|1|t|T|TRUE|true|True|0|f|F|FALSE|false|False) ;;
+    *) fail "OVR_STORAGE_PROXY=$OVR_STORAGE_PROXY is not true or false"; fix "export OVR_STORAGE_PROXY=false" ;;
+  esac
+  check_duration OVR_SIGNED_URL_TTL
+  check_duration OVR_ACCESS_TOKEN_TTL
+  check_duration OVR_SESSION_TTL
+
+  local n v
+  for n in OVR_BOOTSTRAP_ORG OVR_BOOTSTRAP_PROJECT; do
+    eval "v=\${$n:-}"
+    [ -z "$v" ] && continue
+    if printf '%s\n' "$v" | grep -Eq '^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$'; then ok "$n=$v"
+    else
+      fail "$n=$v is not a valid name (3-40 of a-z, 0-9 and -, not starting or ending with -)"
+      fix "export $n=default-$(printf '%s' "${n##*_}" | tr '[:upper:]' '[:lower:]')"
+    fi
+  done
+  check_signing_key
+}
+
+check_dev_stack() {
+  section "Dev stack (optional: deploy/dev/compose.yaml)"
+  if ! have docker; then
+    warn "docker not found (only needed for the dev PostgreSQL, RustFS and Dex)"
+    fix "$(install_hint docker)"
+    return
+  fi
+  if ! docker info >/dev/null 2>&1; then
+    warn "docker is installed but its engine is not running"
+    if [ "$HOST_OS" = macos ] || [ "$HOST_OS" = windows ]; then fix "start Docker Desktop"
+    else fix "sudo systemctl start docker"; fi
+    return
+  fi
+  ok "docker $(version_of "$(docker version --format '{{.Server.Version}}' 2>/dev/null)")"
+  if ! docker compose version >/dev/null 2>&1; then
+    warn "docker compose (v2) not found"
+    fix "$(install_hint docker)"
+    return
+  fi
+  local running s
+  running=$(docker compose -f deploy/dev/compose.yaml ps --status running --services 2>/dev/null)
+  for s in postgres rustfs dex openobserve; do
+    if printf '%s\n' "$running" | grep -qx "$s"; then ok "$s is running"
+    else warn "$s is not running"; fix "docker compose -f deploy/dev/compose.yaml up -d"; fi
+  done
+}
+
+check_vagrant() {
+  section "Vagrant client (optional)"
+  local v server=${VAGRANT_SERVER_URL:-}
+  if have vagrant; then
+    v=$(version_of "$(vagrant --version 2>/dev/null)")
+    if at_least "$v" "$VAGRANT_MIN"; then ok "vagrant $v"
+    else warn "vagrant $v (need $VAGRANT_MIN or later to sign in with HCP_CLIENT_ID/HCP_CLIENT_SECRET)"; fix "$(install_hint vagrant)"; fi
+  else
+    warn "vagrant not found (only needed to publish or use boxes from this machine)"
+    fix "$(install_hint vagrant)"
+  fi
+
+  if [ -z "$server" ]; then
+    note "VAGRANT_SERVER_URL is unset: vagrant talks to HashiCorp, not this registry"
+    return
+  fi
+  if have curl && curl -fsS --max-time 5 "${server%/}/api/v2/search?q=" >/dev/null 2>&1; then
+    ok "VAGRANT_SERVER_URL=$server answers"
+  else
+    fail "VAGRANT_SERVER_URL=$server does not answer /api/v2/search"
+    fix "start the server (mise run run), or check VAGRANT_SERVER_URL"
+  fi
+  if [ -n "${HCP_CLIENT_ID:-}" ] && [ -n "${HCP_CLIENT_SECRET:-}" ]; then
+    if [ -z "${HCP_AUTH_URL:-}" ]; then
+      fail "HCP_CLIENT_ID is set but HCP_AUTH_URL is not: vagrant sends the credentials to HashiCorp's auth server"
+      fix "export HCP_AUTH_URL=$server"
+    else
+      ok "service principal credentials set, token from $HCP_AUTH_URL"
+    fi
+  elif [ -n "${HCP_CLIENT_ID:-}${HCP_CLIENT_SECRET:-}" ]; then
+    fail "only one of HCP_CLIENT_ID and HCP_CLIENT_SECRET is set"
+    fix "export both HCP_CLIENT_ID and HCP_CLIENT_SECRET (ovr admin create-service-principal prints them)"
+  else
+    note "no HCP_CLIENT_ID/HCP_CLIENT_SECRET: vagrant can only read public boxes"
+  fi
+}
+
+# --- main -------------------------------------------------------------------
+
+detect_platform
+printf 'Checking this machine for building and running open-vagrant-registry\n'
+md "# open-vagrant-registry doctor report"
+md ""
+md "$(date -u '+%Y-%m-%d %H:%M UTC') on $PLATFORM"
+
+check_platform
+check_tools
+check_project
+check_config
+check_dev_stack
+check_vagrant
+
+echo ""
+if [ ${#FIXES[@]} -gt 0 ]; then
+  printf '%s=== %s ===%s\n' "$HEADING" "To fix" "$RESET"
+  md ""; md "## To fix"; md ""; md '```sh'
+  printf '%s\n' "${FIXES[@]}" | awk '!seen[$0]++' | while IFS= read -r line; do
+    printf '  %s\n' "$line"; md "$line"
+  done
+  md '```'
+  echo ""
+fi
+printf '%s error(s), %s warning(s)\n' "$ERRORS" "$WARNINGS"
+md ""; md "**$ERRORS error(s), $WARNINGS warning(s)**"
+[ -z "$REPORT" ] || printf 'Report written to %s\n' "$REPORT"
+[ "$ERRORS" -eq 0 ]
