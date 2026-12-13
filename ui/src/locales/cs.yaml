@@ -1,0 +1,301 @@
+# Čeština. Keys left out fall back to en.yaml.
+
+meta:
+  name: Čeština
+
+app:
+  name: Open Vagrant Registry
+  footer: kompatibilní s HCP Vagrant Box Registry API (2022-09-30) a Vagrant CLI
+  language: Jazyk
+  pageNotFound: Stránka nenalezena
+
+common:
+  add: Přidat
+  cancel: Zrušit
+  close: Zavřít
+  copy: Zkopírovat do schránky
+  create: Vytvořit
+  created: Vytvořeno
+  current: aktuální
+  default: výchozí
+  delete: Smazat
+  description: Popis
+  downloads: Stažení
+  markdown: Podporuje Markdown.
+  name: Název
+  nameHint: 3–40 malých písmen, číslic a pomlček.
+  next: Další
+  noAccess: Neexistuje, nebo k ní nemáte přístup.
+  notFound: Nenalezeno
+  optional: (Nepovinné)
+  previous: Předchozí
+  private: soukromý
+  privateCheckbox: "Soukromý: zobrazit a stáhnout ho mohou jen členové tohoto projektu"
+  providers: Providery
+  public: veřejný
+  remove: Odebrat
+  revoke: Odvolat
+  save: Uložit
+  saved: Uloženo
+  shortDescription: Krátký popis
+  somethingWrong: Něco se pokazilo
+  status: Stav
+  version: Verze
+  versions: Verze
+  you: vy
+
+time:
+  justNow: právě teď
+
+errors:
+  uploadFailed: nahrání se nezdařilo
+  uploadNetwork: chyba sítě při nahrávání
+
+state:
+  version:
+    ACTIVE: Vydaná
+    REVOKED: Odvolaná
+    UNRELEASED: Nevydaná
+  box:
+    AVAILABLE: Dostupný
+    NO_VERSIONS: Žádné verze
+    NO_RELEASED_VERSIONS: Nic nevydáno
+    NO_PROVIDERS: Žádné providery
+    INACTIVE_OR_UNSPECIFIED: Neaktivní
+  registry:
+    active: Aktivní
+    deactivated: Deaktivovaný
+
+nav:
+  home: Domů
+  signIn: Přihlásit se
+  signOut: Odhlásit se
+  orgSettings: Nastavení organizace
+  switchOrg: Přepnout na tuto organizaci
+  manageProjects: Spravovat projekty
+  newOrg: Nová organizace
+  docs: Dokumentace
+  apiReference: Reference API
+  reportIssue: Nahlásit problém
+  expandSidebar: Rozbalit postranní panel
+  collapseSidebar: Sbalit postranní panel
+  backToRegistries: Zpět na registry
+  backToDiscover: Zpět na boxy
+  publicRegistry: Veřejný registr
+  discoverPublic: Procházet veřejné boxy
+  overview: Přehled
+  project: Projekt
+  registries: Registry
+  organization: Organizace
+  members: Členové
+  projects: Projekty
+  servicePrincipals: Instanční objekty
+  public: Veřejné
+  signUpTitle: Sdílejte své prostředí boxů s týmem
+  signUpAction: Přihlaste se a publikujte boxy →
+
+discover:
+  title: Procházet boxy Vagrant
+  filters: Filtry
+  architectures: Architektury
+  search: Hledat...
+  searchLabel: Hledat boxy
+  sortLabel: Řazení
+  sortValue: "Řazení: {{label}}"
+  sort:
+    downloads: Nejstahovanější
+    updated: Nedávno aktualizované
+    newest: Nejnovější
+    name: Název
+  providerChip: "Provider: {{value}}"
+  archChip: "Architektura: {{value}}"
+  clearFilters: Zrušit všechny filtry
+  removeFilter: Odebrat filtr
+  empty: Nebyly nalezeny žádné boxy
+  emptyFiltered: Zkuste jiné hledání nebo zrušte filtry.
+  emptyNone: Zatím nebyly vydány žádné veřejné boxy.
+  boxName: Název boxu
+  latestVersion: Nejnovější verze
+  latestRelease: Poslední vydání
+
+box:
+  discoverBoxes: Procházet boxy
+  notFound: Box nenalezen
+  maybePrivate: Tento box je možná soukromý. Pro zobrazení se <link>přihlaste</link>.
+  lastReleased: Naposledy vydáno
+  latestVersion: Nejnovější verze
+  createdOn: Vytvořeno <time/>
+  noRelease: Zatím nebyla vydána žádná verze.
+  noVersions: Žádné verze
+  versionCreated: Tato verze byla vytvořena <time/>
+  noProviders: Zatím žádné providery.
+  external: Hostováno externě ({{url}})
+  hosted: Hostováno v tomto registru ({{size}})
+  noFile: Soubor boxu nebyl nahrán
+  download: Stáhnout
+  howTo:
+    title: Jak použít tento box s Vagrantem
+    step: Krok {{n}}
+    point: Nasměrujte Vagrant na tento registr
+    init: "Možnost 1: Vytvořte Vagrantfile a inicializujte box"
+    vagrantfile: "Možnost 2: Otevřete Vagrantfile a nahraďte jeho obsah tímto"
+    up: Spusťte virtuální počítač
+
+auth:
+  signInTitle: Pro správu registrů se přihlaste
+  signInBody: Registry, boxy a nastavení jsou dostupné po přihlášení.
+  notConfigured: Přihlašování není na tomto serveru nastaveno. Zapnete ho nastavením OVR_OIDC_ISSUER a OVR_OIDC_CLIENT_ID.
+  noOrgTitle: Nejste členem žádné organizace
+  noOrgBody: Požádejte správce organizace, aby vás přidal, nebo si vytvořte vlastní.
+  createOrg: Vytvořit organizaci
+
+registries:
+  vagrant: Vagrant
+  title: Registry boxů Vagrant
+  create: Vytvořit registr boxů
+  welcomeTitle: Vítejte ve Vagrantu
+  welcomeBody: Nyní můžete vytvářet boxy Vagrant a snadno je sdílet v rámci organizace. Začněte vytvořením registru boxů, do kterého boxy uložíte.
+  new:
+    breadcrumb: Vytvořit registr
+    title: Vytvořit registr boxů
+    intro: Registr boxů uchovává boxy Vagrant. Slouží jako jmenný prostor při odkazování na boxy v CLI a ve Vagrantfilech.
+    nameLabel: Název registru boxů
+    nameHint: Musí být jedinečný a mít 3–40 znaků. Může obsahovat číslice, pomlčky a malá písmena.
+    descHint: Krátký popis slouží k popisu registru.
+
+registry:
+  newBox: Nový box
+  deactivatedTitle: Tento registr je deaktivovaný
+  deactivatedBody: Jeho boxy jsou skryté všem mimo projekt, dokud ho znovu neaktivujete.
+  boxes: Boxy
+  noBoxes: Zatím žádné boxy
+  createBox: Vytvořit box
+  noBoxesBody: Vytvořte box zde, nebo ho publikujte příkazem <code>vagrant cloud publish {{registry}}/NAME ...</code>
+  box: Box
+  visibility: Viditelnost
+  updated: Aktualizováno
+  settings: Nastavení
+  activateTitle: Aktivovat registr
+  deactivateTitle: Deaktivovat registr
+  activationHint: Deaktivovaný registr a jeho boxy jsou skryté lidem mimo tento projekt.
+  activate: Aktivovat
+  deactivate: Deaktivovat
+  deleteTitle: Smazat registr
+  deleteHint: Smaže všechny boxy, verze a nahrané soubory v něm. Nelze vrátit zpět.
+  deleteConfirm: Smazat {{name}}?
+  deleteBody: Všechny boxy v <b>{{name}}</b> a jejich soubory budou trvale smazány.
+  newBoxDialog:
+    title: Nový box
+    create: Vytvořit box
+    referencedAs: Odkazuje se na něj jako {{registry}}/{{name}}
+
+manageBox:
+  publicPage: Veřejná stránka
+  newVersion: Nová verze
+  noVersions: Zatím žádné verze
+  createVersion: Vytvořit verzi
+  noVersionsBody: Přidejte verzi, potom provider se souborem boxu a nakonec ji vydejte.
+  descHint: Podporuje Markdown. Zobrazuje se na veřejné stránce boxu.
+  deleteTitle: Smazat box
+  deleteHint: Smaže všechny verze a nahrané soubory. Nelze vrátit zpět.
+  deleteConfirm: Smazat {{name}}?
+  deleteBody: Všechny verze tohoto boxu a jejich soubory budou trvale smazány. Vagrantfily, které na něj odkazují, přestanou fungovat.
+  newVersionDialog:
+    title: Nová verze
+    create: Vytvořit verzi
+    hint: Čísla oddělená tečkami, např. 1.2.0 nebo 2026.12.11
+
+manageVersion:
+  release: Vydat
+  revokeConfirm: Odvolat {{name}}?
+  revokeBody: Odvolané verze už Vagrant nenabízí. Počítače, které je už používají, fungují dál.
+  deleteConfirm: Smazat verzi {{name}}?
+  deleteBody: Verze, její providery a nahrané soubory budou trvale smazány.
+  created: Vytvořeno <time/>
+  notReleasedTitle: Zatím nevydáno
+  notReleasedBody: Tuto verzi vidí jen členové tohoto projektu. Přidejte alespoň jeden provider se souborem boxu a potom ji vydejte.
+  addProvider: Přidat provider
+  noProviders: Zatím žádné providery
+  addAProvider: Přidat provider
+  noProvidersBody: Provider je soubor boxu pro jeden hypervizor (virtualbox, libvirt, ...) a architekturu.
+  removeProvider: Odebrat provider
+  removeProviderConfirm: Odebrat {{name}}?
+  removeProviderBody: Všechny architektury tohoto provideru a jejich soubory budou smazány.
+  descriptionLabel: Popis verze
+  arch:
+    external: "Externí URL: {{url}}"
+    uploaded: Nahráno ({{size}})
+    noFile: Zatím žádný soubor boxu
+    replace: Nahradit soubor
+    upload: Nahrát
+    makeDefault: Nastavit jako výchozí
+    removeConfirm: Odebrat {{provider}} {{arch}}?
+    removeBody: Architektura a její nahraný soubor budou smazány.
+  addDialog:
+    title: Přidat provider
+    provider: Provider
+    architecture: Architektura
+    defaultArch: Výchozí architektura pro tento provider
+    uploadFile: Nahrát soubor .box
+    externalURL: Externí URL
+    urlPlaceholder: https://example.com/my.box
+    checksum: Kontrolní součet
+    checksumValue: Hodnota
+    checksumNone: žádný
+
+members:
+  title: Členové
+  intro: Lidé v <b>{{org}}</b> a jejich role. Přispěvatelé mohou publikovat boxy; správci navíc spravují registry, projekty a instanční objekty.
+  addLabel: Přidat člena
+  addHint: Musí se alespoň jednou přihlásit.
+  emailPlaceholder: jmeno@example.com
+  email: E-mail
+  role: Role
+  removeConfirm: Odebrat {{email}}?
+  removeBody: Ztratí přístup k registrům a soukromým boxům této organizace.
+
+roles:
+  owner: vlastník
+  admin: správce
+  contributor: přispěvatel
+  viewer: čtenář
+
+projects:
+  title: Projekty
+  intro: Projekty seskupují registry v rámci organizace.
+  new: Nový projekt
+  id: ID
+  deleteConfirm: Smazat {{name}}?
+  deleteBody: Projekt nesmí obsahovat žádné registry.
+
+servicePrincipals:
+  title: Instanční objekty
+  adminsOnly: Jen pro správce
+  adminsOnlyBody: Požádejte správce organizace o vytvoření přihlašovacích údajů pro automatizaci.
+  intro: Přihlašovací údaje pro CI a <code>vagrant</code> CLI. Vagrant je na <code>/oauth2/token</code> vymění za token.
+  new: Nový instanční objekt
+  none: Žádné instanční objekty
+  scopeProject: projekt {{name}}
+  scopeOrg: celá organizace
+  nameHint: 3–40 malých písmen, číslic a pomlček, např. packer-ci
+  role: Role
+  scope: Rozsah
+  wholeOrg: Celá organizace
+  projectOption: Projekt {{name}}
+  newKey: Nový klíč
+  deleteConfirm: Smazat {{name}}?
+  deleteBody: Všechny jeho klíče okamžitě přestanou fungovat.
+  keyLine: ID klienta <code>{{id}}</code> · vytvořeno <time/>
+  revokeConfirm: Odvolat tento klíč?
+  revokeBody: Vše, co ho používá, okamžitě přestane fungovat.
+  credentials:
+    title: Uložte si tyto přihlašovací údaje
+    warnTitle: Tajný klíč klienta se zobrazí jen jednou
+    warnBody: Uložte ho hned do úložiště tajných klíčů vaší CI.
+    comment: "pro HCP API: organizace {{org}}, projekt {{project}}"
+    done: Hotovo
+
+newOrg:
+  title: Nová organizace
+  intro: Stanete se jejím vlastníkem. Spolu s ní se vytvoří <code>default-project</code>.
+  create: Vytvořit organizaci

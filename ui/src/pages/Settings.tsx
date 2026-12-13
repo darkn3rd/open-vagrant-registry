@@ -5,10 +5,12 @@ import { useNavigate } from 'react-router-dom'
 import { ProjectSidebar, Shell } from '@/components/Layout'
 import { Alert, Badge, Button, CodeBlock, ConfirmButton, Dialog, EmptyState, ErrorState, Field, Input, PageHeader, Select, Spinner, Table, Td, Textarea, Th, TimeAgo } from '@/components/ui'
 import { mgmt, type Role, type SPKey, type ServicePrincipal } from '@/lib/api'
+import { t, Text } from '@/lib/i18n'
 import { roleAtLeast, useSession } from '@/lib/session'
 import { ProjectBreadcrumbs } from './Registries'
 
 const ROLES: Role[] = ['owner', 'admin', 'contributor', 'viewer']
+const roleOption = (r: Role) => <option key={r} value={r}>{t(`roles.${r}`)}</option>
 
 function Frame({ title, icon, actions, children, intro }: { title: string; icon: React.ReactNode; actions?: React.ReactNode; intro?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -42,7 +44,7 @@ export function Members() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['members', orgId] }),
   })
   return (
-    <Frame title="Members" icon={<Users className="size-5" />} intro={<>People in <b>{s.org?.name}</b> and their roles. Contributors can publish boxes; admins also manage registries, projects and service principals.</>}>
+    <Frame title={t('members.title')} icon={<Users className="size-5" />} intro={<Text k="members.intro" values={{ org: s.org?.name }} />}>
       {isAdmin && (
         <form
           className="mb-6 flex max-w-3xl flex-wrap items-end gap-3"
@@ -52,14 +54,14 @@ export function Members() {
           }}
         >
           <div className="min-w-64 flex-1">
-            <Field label="Add a member" hint="They must have signed in once.">
-              <Input type="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <Field label={t('members.addLabel')} hint={t('members.addHint')}>
+              <Input type="email" placeholder={t('members.emailPlaceholder')} value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>
           </div>
           <Select value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            {ROLES.filter((r) => r !== 'owner' || s.org?.role === 'owner').map((r) => <option key={r}>{r}</option>)}
+            {ROLES.filter((r) => r !== 'owner' || s.org?.role === 'owner').map(roleOption)}
           </Select>
-          <Button type="submit" disabled={!email} loading={add.isPending}>Add</Button>
+          <Button type="submit" disabled={!email} loading={add.isPending}>{t('common.add')}</Button>
           {add.error && <div className="w-full"><ErrorState error={add.error} /></div>}
         </form>
       )}
@@ -71,33 +73,33 @@ export function Members() {
         <Table>
           <thead>
             <tr>
-              <Th>Email</Th>
-              <Th>Name</Th>
-              <Th>Role</Th>
+              <Th>{t('members.email')}</Th>
+              <Th>{t('common.name')}</Th>
+              <Th>{t('members.role')}</Th>
               <Th />
             </tr>
           </thead>
           <tbody>
             {q.data!.members.map((m) => (
               <tr key={m.user_id}>
-                <Td>{m.email} {m.user_id === s.me?.user?.id && <Badge tone="blue" className="ml-1">you</Badge>}</Td>
+                <Td>{m.email} {m.user_id === s.me?.user?.id && <Badge tone="blue" className="ml-1">{t('common.you')}</Badge>}</Td>
                 <Td>{m.name}</Td>
                 <Td>
                   {isAdmin && m.user_id !== s.me?.user?.id ? (
                     <Select value={m.role} onChange={(e) => change.mutate({ email: m.email, role: e.target.value as Role })}>
-                      {ROLES.map((r) => <option key={r}>{r}</option>)}
+                      {ROLES.map(roleOption)}
                     </Select>
                   ) : (
-                    <Badge>{m.role}</Badge>
+                    <Badge>{t(`roles.${m.role}`, { defaultValue: m.role })}</Badge>
                   )}
                 </Td>
                 <Td className="text-right">
                   {isAdmin && m.user_id !== s.me?.user?.id && (
                     <ConfirmButton
-                      label="Remove"
-                      title={`Remove ${m.email}?`}
-                      message="They lose access to this organization's registries and private boxes."
-                      confirmLabel="Remove"
+                      label={t('common.remove')}
+                      title={t('members.removeConfirm', { email: m.email })}
+                      message={t('members.removeBody')}
+                      confirmLabel={t('common.remove')}
                       onConfirm={async () => {
                         await mgmt.removeMember(orgId, m.user_id)
                         await qc.invalidateQueries({ queryKey: ['members', orgId] })
@@ -134,18 +136,18 @@ export function Projects() {
   })
   return (
     <Frame
-      title="Projects"
+      title={t('projects.title')}
       icon={<Building2 className="size-5" />}
-      intro="Projects group registries inside an organization."
-      actions={roleAtLeast(s.org?.role, 'admin') && <Button onClick={() => setOpen(true)}><Plus className="size-4" /> New project</Button>}
+      intro={t('projects.intro')}
+      actions={roleAtLeast(s.org?.role, 'admin') && <Button onClick={() => setOpen(true)}><Plus className="size-4" /> {t('projects.new')}</Button>}
     >
       <Table>
         <thead>
           <tr>
-            <Th>Name</Th>
-            <Th>Description</Th>
-            <Th>ID</Th>
-            <Th>Created</Th>
+            <Th>{t('common.name')}</Th>
+            <Th>{t('common.description')}</Th>
+            <Th>{t('projects.id')}</Th>
+            <Th>{t('common.created')}</Th>
             <Th />
           </tr>
         </thead>
@@ -154,7 +156,7 @@ export function Projects() {
             <tr key={p.id}>
               <Td>
                 <button className="font-medium underline underline-offset-2" onClick={() => s.setProjectId(p.id)}>{p.name}</button>
-                {p.id === s.project?.id && <Badge tone="blue" className="ml-2">current</Badge>}
+                {p.id === s.project?.id && <Badge tone="blue" className="ml-2">{t('common.current')}</Badge>}
               </Td>
               <Td className="text-zinc-600">{p.description}</Td>
               <Td className="font-mono text-xs text-zinc-500">{p.id}</Td>
@@ -162,9 +164,9 @@ export function Projects() {
               <Td className="text-right">
                 {s.org?.role === 'owner' && s.projects.length > 1 && (
                   <ConfirmButton
-                    label="Delete"
-                    title={`Delete ${p.name}?`}
-                    message="The project must have no registries."
+                    label={t('common.delete')}
+                    title={t('projects.deleteConfirm', { name: p.name })}
+                    message={t('projects.deleteBody')}
                     onConfirm={async () => {
                       await mgmt.deleteProject(orgId, p.id)
                       await qc.invalidateQueries({ queryKey: ['projects', orgId] })
@@ -179,18 +181,18 @@ export function Projects() {
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="New project"
+        title={t('projects.new')}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button disabled={!name} loading={create.isPending} onClick={() => create.mutate()}>Create</Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
+            <Button disabled={!name} loading={create.isPending} onClick={() => create.mutate()}>{t('common.create')}</Button>
           </>
         }
       >
-        <Field label="Name" hint="3-40 lowercase letters, digits and hyphens.">
+        <Field label={t('common.name')} hint={t('common.nameHint')}>
           <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </Field>
-        <Field label="Description" optional>
+        <Field label={t('common.description')} optional>
           <Textarea value={desc} onChange={(e) => setDesc(e.target.value)} />
         </Field>
         {create.error && <ErrorState error={create.error} />}
@@ -204,11 +206,11 @@ function Credentials({ k, onClose }: { k?: SPKey; onClose: () => void }) {
   const s = useSession()
   const origin = window.location.origin
   return (
-    <Dialog open={!!k} onClose={onClose} title="Save these credentials" footer={<Button onClick={onClose}>Done</Button>}>
-      <Alert tone="warning" title="The client secret is shown only once">Store it in your CI secret store now.</Alert>
+    <Dialog open={!!k} onClose={onClose} title={t('servicePrincipals.credentials.title')} footer={<Button onClick={onClose}>{t('servicePrincipals.credentials.done')}</Button>}>
+      <Alert tone="warning" title={t('servicePrincipals.credentials.warnTitle')}>{t('servicePrincipals.credentials.warnBody')}</Alert>
       {k && (
         <CodeBlock
-          code={`export VAGRANT_SERVER_URL=${origin}\nexport HCP_AUTH_URL=${origin}\nexport HCP_CLIENT_ID=${k.client_id}\nexport HCP_CLIENT_SECRET=${k.client_secret}\n# for the HCP API: organization ${s.org?.id}, project ${s.project?.id}`}
+          code={`export VAGRANT_SERVER_URL=${origin}\nexport HCP_AUTH_URL=${origin}\nexport HCP_CLIENT_ID=${k.client_id}\nexport HCP_CLIENT_SECRET=${k.client_secret}\n# ${t('servicePrincipals.credentials.comment', { org: s.org?.id, project: s.project?.id })}`}
         />
       )}
     </Dialog>
@@ -236,56 +238,56 @@ export function ServicePrincipals() {
   })
   if (!roleAtLeast(s.org?.role, 'admin')) {
     return (
-      <Frame title="Service principals" icon={<KeyRound className="size-5" />}>
-        <EmptyState title="Admins only">Ask an organization admin to create credentials for automation.</EmptyState>
+      <Frame title={t('servicePrincipals.title')} icon={<KeyRound className="size-5" />}>
+        <EmptyState title={t('servicePrincipals.adminsOnly')}>{t('servicePrincipals.adminsOnlyBody')}</EmptyState>
       </Frame>
     )
   }
   const projectName = (id: string) => s.projects.find((p) => p.id === id)?.name ?? id
   return (
     <Frame
-      title="Service principals"
+      title={t('servicePrincipals.title')}
       icon={<KeyRound className="size-5" />}
-      intro={<>Credentials for CI and the <code className="rounded bg-zinc-100 px-1">vagrant</code> CLI. Vagrant exchanges them for a token at <code className="rounded bg-zinc-100 px-1">/oauth2/token</code>.</>}
-      actions={<Button onClick={() => setOpen(true)}><Plus className="size-4" /> New service principal</Button>}
+      intro={<Text k="servicePrincipals.intro" />}
+      actions={<Button onClick={() => setOpen(true)}><Plus className="size-4" /> {t('servicePrincipals.new')}</Button>}
     >
       {q.isLoading ? (
         <Spinner />
       ) : q.error ? (
         <ErrorState error={q.error} />
       ) : q.data!.service_principals.length === 0 ? (
-        <EmptyState title="No service principals" />
+        <EmptyState title={t('servicePrincipals.none')} />
       ) : (
         <div className="space-y-4">
           {q.data!.service_principals.map((sp) => (
-            <SPCard key={sp.id} sp={sp} scope={sp.project_id ? `project ${projectName(sp.project_id)}` : 'whole organization'} onKey={setShown} />
+            <SPCard key={sp.id} sp={sp} scope={sp.project_id ? t('servicePrincipals.scopeProject', { name: projectName(sp.project_id) }) : t('servicePrincipals.scopeOrg')} onKey={setShown} />
           ))}
         </div>
       )}
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title="New service principal"
+        title={t('servicePrincipals.new')}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button disabled={!name} loading={create.isPending} onClick={() => create.mutate()}>Create</Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
+            <Button disabled={!name} loading={create.isPending} onClick={() => create.mutate()}>{t('common.create')}</Button>
           </>
         }
       >
-        <Field label="Name" hint="3-40 lowercase letters, digits and hyphens, e.g. packer-ci">
+        <Field label={t('common.name')} hint={t('servicePrincipals.nameHint')}>
           <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </Field>
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Role">
+          <Field label={t('servicePrincipals.role')}>
             <Select value={role} onChange={(e) => setRole(e.target.value as Role)} className="w-full">
-              {(['admin', 'contributor', 'viewer'] as Role[]).filter((r) => roleAtLeast(s.org?.role, r)).map((r) => <option key={r}>{r}</option>)}
+              {(['admin', 'contributor', 'viewer'] as Role[]).filter((r) => roleAtLeast(s.org?.role, r)).map(roleOption)}
             </Select>
           </Field>
-          <Field label="Scope">
+          <Field label={t('servicePrincipals.scope')}>
             <Select value={scope} onChange={(e) => setScope(e.target.value)} className="w-full">
-              <option value="">Whole organization</option>
-              {s.projects.map((p) => <option key={p.id} value={p.id}>Project {p.name}</option>)}
+              <option value="">{t('servicePrincipals.wholeOrg')}</option>
+              {s.projects.map((p) => <option key={p.id} value={p.id}>{t('servicePrincipals.projectOption', { name: p.name })}</option>)}
             </Select>
           </Field>
         </div>
@@ -313,17 +315,17 @@ function SPCard({ sp, scope, onKey }: { sp: ServicePrincipal; scope: string; onK
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-4 py-3">
         <div className="flex items-center gap-2">
           <span className="font-semibold">{sp.name}</span>
-          <Badge>{sp.role}</Badge>
+          <Badge>{t(`roles.${sp.role}`, { defaultValue: sp.role })}</Badge>
           <span className="text-sm text-zinc-500">{scope}</span>
         </div>
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" loading={newKey.isPending} onClick={() => newKey.mutate()}>
-            <Plus className="size-4" /> New key
+            <Plus className="size-4" /> {t('servicePrincipals.newKey')}
           </Button>
           <ConfirmButton
-            label="Delete"
-            title={`Delete ${sp.name}?`}
-            message="All of its keys stop working immediately."
+            label={t('common.delete')}
+            title={t('servicePrincipals.deleteConfirm', { name: sp.name })}
+            message={t('servicePrincipals.deleteBody')}
             onConfirm={async () => {
               await mgmt.deleteSP(orgId, sp.id)
               await qc.invalidateQueries({ queryKey: ['sps', orgId] })
@@ -334,13 +336,13 @@ function SPCard({ sp, scope, onKey }: { sp: ServicePrincipal; scope: string; onK
       {(keys.data?.keys ?? []).map((k) => (
         <div key={k.id} className="flex items-center justify-between border-b border-zinc-100 px-4 py-2 text-sm last:border-b-0">
           <span>
-            Client ID <code className="rounded bg-zinc-100 px-1 font-mono">{k.client_id}</code> · created <TimeAgo iso={k.created_at} />
+            <Text k="servicePrincipals.keyLine" values={{ id: k.client_id }} components={{ code: <code className="rounded bg-zinc-100 px-1 font-mono" />, time: <TimeAgo iso={k.created_at} /> }} />
           </span>
           <ConfirmButton
-            label="Revoke"
-            title="Revoke this key?"
-            message="Anything using it stops working immediately."
-            confirmLabel="Revoke"
+            label={t('common.revoke')}
+            title={t('servicePrincipals.revokeConfirm')}
+            message={t('servicePrincipals.revokeBody')}
+            confirmLabel={t('common.revoke')}
             onConfirm={async () => {
               await mgmt.deleteKey(orgId, sp.id, k.id)
               await qc.invalidateQueries({ queryKey: ['sp-keys', sp.id] })
@@ -367,8 +369,8 @@ export function NewOrganization() {
   })
   return (
     <Shell>
-      <PageHeader title="New organization" icon={<Building2 className="size-5" />}>
-        You become its owner. A <code className="rounded bg-zinc-100 px-1">default-project</code> is created with it.
+      <PageHeader title={t('newOrg.title')} icon={<Building2 className="size-5" />}>
+        <Text k="newOrg.intro" />
       </PageHeader>
       <form
         className="max-w-lg space-y-4"
@@ -377,11 +379,11 @@ export function NewOrganization() {
           m.mutate()
         }}
       >
-        <Field label="Name" hint="3-40 lowercase letters, digits and hyphens.">
+        <Field label={t('common.name')} hint={t('common.nameHint')}>
           <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </Field>
         {m.error && <ErrorState error={m.error} />}
-        <Button type="submit" disabled={!name} loading={m.isPending}>Create organization</Button>
+        <Button type="submit" disabled={!name} loading={m.isPending}>{t('newOrg.create')}</Button>
       </form>
     </Shell>
   )

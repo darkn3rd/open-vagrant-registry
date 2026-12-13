@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ProjectSidebar, Shell } from '@/components/Layout'
 import { Badge, Breadcrumbs, Button, EmptyState, ErrorState, Field, Input, PageHeader, Spinner, Table, Td, Textarea, Th, TimeAgo } from '@/components/ui'
 import { hcp } from '@/lib/api'
+import { t } from '@/lib/i18n'
 import { roleAtLeast, useSession } from '@/lib/session'
 
 /** Wraps signed-in pages; shows a sign-in prompt otherwise. */
@@ -15,10 +16,10 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     return (
       <Shell>
         <EmptyState
-          title="Sign in to manage registries"
-          action={s.me?.login_enabled ? <a className="inline-flex h-9 items-center rounded-md bg-brand-500 px-4 text-sm font-medium text-white hover:bg-brand-600" href={s.loginURL()}>Sign in</a> : undefined}
+          title={t('auth.signInTitle')}
+          action={s.me?.login_enabled ? <a className="inline-flex h-9 items-center rounded-md bg-brand-500 px-4 text-sm font-medium text-white hover:bg-brand-600" href={s.loginURL()}>{t('nav.signIn')}</a> : undefined}
         >
-          {s.me?.login_enabled ? 'Registries, boxes and settings are available after signing in.' : 'Sign-in is not configured on this server. Set OVR_OIDC_ISSUER and OVR_OIDC_CLIENT_ID to enable it.'}
+          {s.me?.login_enabled ? t('auth.signInBody') : t('auth.notConfigured')}
         </EmptyState>
       </Shell>
     )
@@ -26,8 +27,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (!s.org) {
     return (
       <Shell>
-        <EmptyState title="You are not a member of any organization" action={<Link to="/organizations/new" className="text-brand-600 underline">Create an organization</Link>}>
-          Ask an organization admin to add you, or create your own.
+        <EmptyState title={t('auth.noOrgTitle')} action={<Link to="/organizations/new" className="text-brand-600 underline">{t('auth.createOrg')}</Link>}>
+          {t('auth.noOrgBody')}
         </EmptyState>
       </Shell>
     )
@@ -51,14 +52,14 @@ export function Registries() {
   const regs = q.data?.registries ?? []
   return (
     <Shell sidebar={<ProjectSidebar />}>
-      <ProjectBreadcrumbs extra={[{ label: 'Vagrant' }]} />
+      <ProjectBreadcrumbs extra={[{ label: t('registries.vagrant') }]} />
       <PageHeader
-        title="Vagrant Box Registries"
+        title={t('registries.title')}
         icon={<Globe className="size-5" />}
         actions={
           canCreate && (
             <Link to="/registries/new" className="inline-flex h-9 items-center gap-1.5 rounded-md bg-brand-500 px-4 text-sm font-medium text-white shadow-sm hover:bg-brand-600">
-              <Plus className="size-4" /> Create a Box Registry
+              <Plus className="size-4" /> {t('registries.create')}
             </Link>
           )
         }
@@ -68,17 +69,17 @@ export function Registries() {
       ) : q.error ? (
         <ErrorState error={q.error} />
       ) : regs.length === 0 ? (
-        <EmptyState title="Welcome to Vagrant">
-          You can now create Vagrant boxes and easily start sharing them with your organization. To begin, create a box registry to hold your boxes.
+        <EmptyState title={t('registries.welcomeTitle')}>
+          {t('registries.welcomeBody')}
         </EmptyState>
       ) : (
         <Table>
           <thead>
             <tr>
-              <Th>Name</Th>
-              <Th>Description</Th>
-              <Th>Status</Th>
-              <Th>Created</Th>
+              <Th>{t('common.name')}</Th>
+              <Th>{t('common.description')}</Th>
+              <Th>{t('common.status')}</Th>
+              <Th>{t('common.created')}</Th>
             </tr>
           </thead>
           <tbody>
@@ -90,7 +91,7 @@ export function Registries() {
                   </Link>
                 </Td>
                 <Td className="text-zinc-600">{r.description}</Td>
-                <Td>{r.activated ? <Badge tone="green">Active</Badge> : <Badge tone="amber">Deactivated</Badge>}</Td>
+                <Td>{r.activated ? <Badge tone="green">{t('state.registry.active')}</Badge> : <Badge tone="amber">{t('state.registry.deactivated')}</Badge>}</Td>
                 <Td>
                   <TimeAgo iso={r.created_at} />
                 </Td>
@@ -119,9 +120,9 @@ export function CreateRegistry() {
   })
   return (
     <Shell sidebar={<ProjectSidebar />}>
-      <ProjectBreadcrumbs extra={[{ label: 'Create a registry' }]} />
-      <PageHeader title="Create a box registry" icon={<Globe className="size-5" />}>
-        A box registry stores Vagrant boxes. It acts as a namespace when referencing boxes on the CLI and in Vagrantfiles.
+      <ProjectBreadcrumbs extra={[{ label: t('registries.new.breadcrumb') }]} />
+      <PageHeader title={t('registries.new.title')} icon={<Globe className="size-5" />}>
+        {t('registries.new.intro')}
       </PageHeader>
       <form
         className="max-w-3xl space-y-6"
@@ -131,16 +132,16 @@ export function CreateRegistry() {
         }}
       >
         <div className="max-w-lg">
-          <Field label="Box Registry Name" hint="Must be a unique set of 3-40 characters. May include numbers, hyphens, and lowercase letters.">
+          <Field label={t('registries.new.nameLabel')} hint={t('registries.new.nameHint')}>
             <Input value={name} onChange={(e) => setName(e.target.value)} autoFocus aria-invalid={!!name && !valid} />
           </Field>
         </div>
-        <Field label="Description" optional hint="The short description is used to describe the registry.">
+        <Field label={t('common.description')} optional hint={t('registries.new.descHint')}>
           <Textarea value={desc} onChange={(e) => setDesc(e.target.value)} />
         </Field>
         {m.error && <ErrorState error={m.error} />}
         <Button type="submit" disabled={!valid} loading={m.isPending}>
-          Create
+          {t('common.create')}
         </Button>
       </form>
     </Shell>

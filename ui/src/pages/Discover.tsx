@@ -5,16 +5,19 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { DiscoverSidebar, Shell } from '@/components/Layout'
 import { Badge, Button, EmptyState, ErrorState, Input, Spinner, Table, Td, Th, TimeAgo } from '@/components/ui'
 import { hcp } from '@/lib/api'
+import { t } from '@/lib/i18n'
 import { cn, formatNumber } from '@/lib/utils'
 
 export const PROVIDERS = ['virtualbox', 'libvirt', 'vmware_desktop', 'hyperv', 'parallels', 'qemu', 'utm', 'docker', 'lxc']
 export const ARCHITECTURES = ['amd64', 'arm64', 'i386', 'unknown']
+// Sort order sent to the API, and the discover.sort.* text that names it.
 const SORTS: Record<string, string> = {
-  'downloads desc': 'Most downloaded',
-  'updated_at desc': 'Recently updated',
-  'created_at desc': 'Newest',
-  'name asc': 'Name',
+  'downloads desc': 'downloads',
+  'updated_at desc': 'updated',
+  'created_at desc': 'newest',
+  'name asc': 'name',
 }
+const sortLabel = (sort: string) => (SORTS[sort] ? t(`discover.sort.${SORTS[sort]}`) : sort)
 
 /** A colored monogram standing in for an organization avatar. */
 export function Avatar({ name, className }: { name: string; className?: string }) {
@@ -44,14 +47,14 @@ function FilterMenu({ providers, archs, toggle }: { providers: string[]; archs: 
   return (
     <div className="relative" ref={ref}>
       <Button variant="secondary" onClick={() => setOpen((o) => !o)}>
-        <Filter className="size-4" /> Filters {n > 0 && <Badge tone="blue" className="px-1.5 py-0 text-xs">{n}</Badge>}
+        <Filter className="size-4" /> {t('discover.filters')} {n > 0 && <Badge tone="blue" className="px-1.5 py-0 text-xs">{n}</Badge>}
       </Button>
       {open && (
         <div className="absolute left-0 z-20 mt-1 grid w-[420px] grid-cols-2 gap-4 rounded-md border border-zinc-200 bg-white p-4 shadow-lg">
           {(
             [
-              ['Providers', 'p', PROVIDERS, providers],
-              ['Architectures', 'a', ARCHITECTURES, archs],
+              [t('common.providers'), 'p', PROVIDERS, providers],
+              [t('discover.architectures'), 'a', ARCHITECTURES, archs],
             ] as const
           ).map(([title, kind, all, sel]) => (
             <div key={kind}>
@@ -116,36 +119,36 @@ export default function Discover() {
 
   return (
     <Shell sidebar={<DiscoverSidebar />}>
-      <h1 className="mb-8 text-4xl font-bold tracking-tight">Discover Vagrant Boxes</h1>
+      <h1 className="mb-8 text-4xl font-bold tracking-tight">{t('discover.title')}</h1>
 
       <div className="mb-6 rounded-lg border border-zinc-200 bg-zinc-50/60 p-3">
         <div className="flex flex-wrap items-center gap-2">
           <FilterMenu providers={providers} archs={archs} toggle={toggle} />
           <div className="relative w-full max-w-md">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400" />
-            <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search..." className="pl-9" aria-label="Search boxes" />
+            <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('discover.search')} className="pl-9" aria-label={t('discover.searchLabel')} />
           </div>
           <select
             value={sort}
             onChange={(e) => update((p) => p.set('sort', e.target.value))}
             className="h-9 rounded-md border border-zinc-300 bg-white px-2 text-sm shadow-sm"
-            aria-label="Sort"
+            aria-label={t('discover.sortLabel')}
           >
-            {Object.entries(SORTS).map(([k, v]) => (
+            {Object.keys(SORTS).map((k) => (
               <option key={k} value={k}>
-                Sort: {v}
+                {t('discover.sortValue', { label: sortLabel(k) })}
               </option>
             ))}
           </select>
         </div>
         {hasFilters && (
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-zinc-200 pt-3">
-            <Chip onRemove={() => update((p) => p.delete('sort'))}>Sort: {SORTS[sort] ?? sort}</Chip>
+            <Chip onRemove={() => update((p) => p.delete('sort'))}>{t('discover.sortValue', { label: sortLabel(sort) })}</Chip>
             {providers.map((p) => (
-              <Chip key={p} onRemove={() => toggle('p', p)}>Provider: {p}</Chip>
+              <Chip key={p} onRemove={() => toggle('p', p)}>{t('discover.providerChip', { value: p })}</Chip>
             ))}
             {archs.map((a) => (
-              <Chip key={a} onRemove={() => toggle('a', a)}>Architecture: {a}</Chip>
+              <Chip key={a} onRemove={() => toggle('a', a)}>{t('discover.archChip', { value: a })}</Chip>
             ))}
             <button
               className="ml-2 flex items-center gap-1 text-sm text-brand-600 hover:underline"
@@ -154,7 +157,7 @@ export default function Discover() {
                 setParams(new URLSearchParams())
               }}
             >
-              <X className="size-3.5" /> Clear all filters
+              <X className="size-3.5" /> {t('discover.clearFilters')}
             </button>
           </div>
         )}
@@ -165,20 +168,20 @@ export default function Discover() {
       ) : res.error ? (
         <ErrorState error={res.error} />
       ) : res.data!.boxes.length === 0 ? (
-        <EmptyState title="No boxes found">
-          {hasFilters ? 'Try a different search or clear the filters.' : 'No public boxes have been released yet.'}
+        <EmptyState title={t('discover.empty')}>
+          {hasFilters ? t('discover.emptyFiltered') : t('discover.emptyNone')}
         </EmptyState>
       ) : (
         <>
           <Table className={cn(res.isFetching && 'opacity-70')}>
             <thead>
               <tr>
-                <Th className="w-1/4">Box name</Th>
-                <Th>Latest Version</Th>
-                <Th>Downloads</Th>
-                <Th>Latest Release</Th>
-                <Th>Providers</Th>
-                <Th>Architectures</Th>
+                <Th className="w-1/4">{t('discover.boxName')}</Th>
+                <Th>{t('discover.latestVersion')}</Th>
+                <Th>{t('common.downloads')}</Th>
+                <Th>{t('discover.latestRelease')}</Th>
+                <Th>{t('common.providers')}</Th>
+                <Th>{t('discover.architectures')}</Th>
               </tr>
             </thead>
             <tbody>
@@ -223,7 +226,7 @@ export default function Discover() {
           </Table>
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="secondary" size="sm" disabled={tokens.length === 0} onClick={() => setTokens((t) => t.slice(0, -1))}>
-              Previous
+              {t('common.previous')}
             </Button>
             <Button
               variant="secondary"
@@ -231,7 +234,7 @@ export default function Discover() {
               disabled={!res.data!.pagination.next_page_token}
               onClick={() => setTokens((t) => [...t, res.data!.pagination.next_page_token!])}
             >
-              Next
+              {t('common.next')}
             </Button>
           </div>
         </>
@@ -243,7 +246,7 @@ export default function Discover() {
 function Chip({ children, onRemove }: { children: React.ReactNode; onRemove: () => void }) {
   return (
     <span className="inline-flex items-center gap-2 rounded-full border border-zinc-300 bg-white py-1 pr-3 pl-2 text-sm">
-      <button onClick={onRemove} aria-label="Remove filter" className="text-zinc-500 hover:text-zinc-900">
+      <button onClick={onRemove} aria-label={t('discover.removeFilter')} className="text-zinc-500 hover:text-zinc-900">
         <X className="size-3.5" />
       </button>
       {children}

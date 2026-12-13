@@ -122,6 +122,24 @@ Windows (where it runs in Git Bash). The exit status is 1 when a check fails;
 warnings alone don't fail it. Run it in the shell you start the server from
 (for the dev stack, after `. deploy/dev/env.sh`).
 
+### UI text and languages
+
+All text in the UI is in `ui/src/locales`, one YAML file per language:
+`en.yaml` (US English, the source), `en-GB.yaml`, `cs.yaml`, `de.yaml`,
+`fr.yaml` and `ja.yaml`. The UI loads them with
+[i18next](https://www.i18next.com/). It picks the language from the browser,
+and a picker in the footer overrides it.
+
+To add a language, copy `en.yaml` to `<code>.yaml` (for example `es.yaml`
+or `pt-BR.yaml`) and translate the values; nothing else needs to change.
+Keys left out fall back to `en.yaml`, so `en-GB.yaml` holds only the words
+spelled differently. `npm run lint` (or `mise run lint`) also checks the
+files: every key the code uses must be in `en.yaml`, no key may be unused,
+and each translation must keep the `{{placeholders}}` and tags of the
+English text.
+
+Error messages that come from the API are not translated.
+
 `go test ./...` runs end-to-end API tests on SQLite and a temp directory. Set
 `OVR_TEST_DATABASE_URL` and `OVR_TEST_STORAGE_URL` to run them against
 PostgreSQL and S3 as well:

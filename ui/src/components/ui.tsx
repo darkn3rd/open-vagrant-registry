@@ -9,6 +9,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react'
 import { Link } from 'react-router-dom'
+import { t } from '@/lib/i18n'
 import { cn, fullDate, timeAgo } from '@/lib/utils'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -66,11 +67,11 @@ export function VersionStateBadge({ state }: { state: string }) {
   if (state === 'ACTIVE')
     return (
       <Badge tone="green">
-        <CheckCircle2 className="size-3.5" /> Released
+        <CheckCircle2 className="size-3.5" /> {t('state.version.ACTIVE')}
       </Badge>
     )
-  if (state === 'REVOKED') return <Badge tone="red">Revoked</Badge>
-  return <Badge tone="amber">Unreleased</Badge>
+  if (state === 'REVOKED') return <Badge tone="red">{t('state.version.REVOKED')}</Badge>
+  return <Badge tone="amber">{t('state.version.UNRELEASED')}</Badge>
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
@@ -119,7 +120,7 @@ export function Field({ label, hint, optional, children }: { label: string; hint
   return (
     <label className="block space-y-1">
       <span className="text-sm font-semibold text-zinc-900">
-        {label} {optional && <span className="font-normal text-zinc-500">(Optional)</span>}
+        {label} {optional && <span className="font-normal text-zinc-500">{t('common.optional')}</span>}
       </span>
       {hint && <span className="block text-[13px] text-zinc-600">{hint}</span>}
       <span className="block pt-1">{children}</span>
@@ -155,7 +156,7 @@ export function Spinner({ className }: { className?: string }) {
 }
 
 export function ErrorState({ error }: { error: unknown }) {
-  return <Alert tone="error" title="Something went wrong">{error instanceof Error ? error.message : String(error)}</Alert>
+  return <Alert tone="error" title={t('common.somethingWrong')}>{error instanceof Error ? error.message : String(error)}</Alert>
 }
 
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
@@ -229,7 +230,7 @@ export function CopyButton({ text, className }: { text: string; className?: stri
   return (
     <button
       type="button"
-      aria-label="Copy to clipboard"
+      aria-label={t('common.copy')}
       onClick={() => navigator.clipboard.writeText(text).then(() => setDone(true))}
       className={cn('rounded border border-zinc-600 p-1.5 text-zinc-300 hover:bg-zinc-800 hover:text-white', className)}
     >
@@ -277,7 +278,7 @@ export function Dialog({ open, onClose, title, children, footer }: { open: boole
       <div role="dialog" aria-modal="true" className="w-full max-w-lg rounded-lg bg-white shadow-xl" onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-4">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="rounded p-1 text-zinc-500 hover:bg-zinc-100">
+          <button onClick={onClose} aria-label={t('common.close')} className="rounded p-1 text-zinc-500 hover:bg-zinc-100">
             <X className="size-4" />
           </button>
         </div>
@@ -293,7 +294,7 @@ export function ConfirmButton({
   label,
   title,
   message,
-  confirmLabel = 'Delete',
+  confirmLabel = t('common.delete'),
   onConfirm,
   variant = 'danger',
   size = 'sm',
@@ -321,7 +322,7 @@ export function ConfirmButton({
         footer={
           <>
             <Button variant="secondary" onClick={() => setOpen(false)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant={variant}

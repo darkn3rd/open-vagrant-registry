@@ -1,0 +1,301 @@
+# Deutsch. Keys left out fall back to en.yaml.
+
+meta:
+  name: Deutsch
+
+app:
+  name: Open Vagrant Registry
+  footer: kompatibel mit der HCP Vagrant Box Registry API (2022-09-30) und der Vagrant-CLI
+  language: Sprache
+  pageNotFound: Seite nicht gefunden
+
+common:
+  add: Hinzufügen
+  cancel: Abbrechen
+  close: Schließen
+  copy: In die Zwischenablage kopieren
+  create: Erstellen
+  created: Erstellt
+  current: aktuell
+  default: Standard
+  delete: Löschen
+  description: Beschreibung
+  downloads: Downloads
+  markdown: Markdown wird unterstützt.
+  name: Name
+  nameHint: 3–40 Kleinbuchstaben, Ziffern und Bindestriche.
+  next: Weiter
+  noAccess: Sie existiert nicht oder Sie haben keinen Zugriff darauf.
+  notFound: Nicht gefunden
+  optional: (Optional)
+  previous: Zurück
+  private: privat
+  privateCheckbox: "Privat: Nur Mitglieder dieses Projekts können sie sehen und herunterladen"
+  providers: Provider
+  public: öffentlich
+  remove: Entfernen
+  revoke: Widerrufen
+  save: Speichern
+  saved: Gespeichert
+  shortDescription: Kurzbeschreibung
+  somethingWrong: Etwas ist schiefgelaufen
+  status: Status
+  version: Version
+  versions: Versionen
+  you: Sie
+
+time:
+  justNow: gerade eben
+
+errors:
+  uploadFailed: Hochladen fehlgeschlagen
+  uploadNetwork: Netzwerkfehler beim Hochladen
+
+state:
+  version:
+    ACTIVE: Veröffentlicht
+    REVOKED: Widerrufen
+    UNRELEASED: Unveröffentlicht
+  box:
+    AVAILABLE: Verfügbar
+    NO_VERSIONS: Keine Versionen
+    NO_RELEASED_VERSIONS: Nichts veröffentlicht
+    NO_PROVIDERS: Keine Provider
+    INACTIVE_OR_UNSPECIFIED: Inaktiv
+  registry:
+    active: Aktiv
+    deactivated: Deaktiviert
+
+nav:
+  home: Startseite
+  signIn: Anmelden
+  signOut: Abmelden
+  orgSettings: Organisationseinstellungen
+  switchOrg: Zu dieser Organisation wechseln
+  manageProjects: Projekte verwalten
+  newOrg: Neue Organisation
+  docs: Dokumentation
+  apiReference: API-Referenz
+  reportIssue: Problem melden
+  expandSidebar: Seitenleiste ausklappen
+  collapseSidebar: Seitenleiste einklappen
+  backToRegistries: Zurück zu den Registries
+  backToDiscover: Zurück zu den Boxen
+  publicRegistry: Öffentliche Registry
+  discoverPublic: Öffentliche Boxen entdecken
+  overview: Übersicht
+  project: Projekt
+  registries: Registries
+  organization: Organisation
+  members: Mitglieder
+  projects: Projekte
+  servicePrincipals: Dienstprinzipale
+  public: Öffentlich
+  signUpTitle: Teilen Sie Ihre Box-Umgebung mit Ihrem Team
+  signUpAction: Anmelden, um Boxen zu veröffentlichen →
+
+discover:
+  title: Vagrant-Boxen entdecken
+  filters: Filter
+  architectures: Architekturen
+  search: Suchen...
+  searchLabel: Boxen durchsuchen
+  sortLabel: Sortierung
+  sortValue: "Sortierung: {{label}}"
+  sort:
+    downloads: Meiste Downloads
+    updated: Zuletzt aktualisiert
+    newest: Neueste
+    name: Name
+  providerChip: "Provider: {{value}}"
+  archChip: "Architektur: {{value}}"
+  clearFilters: Alle Filter zurücksetzen
+  removeFilter: Filter entfernen
+  empty: Keine Boxen gefunden
+  emptyFiltered: Versuchen Sie eine andere Suche oder setzen Sie die Filter zurück.
+  emptyNone: Es wurden noch keine öffentlichen Boxen veröffentlicht.
+  boxName: Box-Name
+  latestVersion: Neueste Version
+  latestRelease: Letzte Veröffentlichung
+
+box:
+  discoverBoxes: Boxen entdecken
+  notFound: Box nicht gefunden
+  maybePrivate: Diese Box ist möglicherweise privat. <link>Melden Sie sich an</link>, um sie zu sehen.
+  lastReleased: Zuletzt veröffentlicht
+  latestVersion: Neueste Version
+  createdOn: Erstellt am <time/>
+  noRelease: Es wurde noch keine Version veröffentlicht.
+  noVersions: Keine Versionen
+  versionCreated: Diese Version wurde <time/> erstellt
+  noProviders: Noch keine Provider.
+  external: Extern gehostet ({{url}})
+  hosted: In dieser Registry gehostet ({{size}})
+  noFile: Keine Box-Datei hochgeladen
+  download: Herunterladen
+  howTo:
+    title: Diese Box mit Vagrant verwenden
+    step: Schritt {{n}}
+    point: Vagrant auf diese Registry verweisen
+    init: "Option 1: Ein Vagrantfile erstellen und die Box initialisieren"
+    vagrantfile: "Option 2: Das Vagrantfile öffnen und seinen Inhalt durch Folgendes ersetzen"
+    up: Die virtuelle Maschine starten
+
+auth:
+  signInTitle: Melden Sie sich an, um Registries zu verwalten
+  signInBody: Registries, Boxen und Einstellungen sind nach der Anmeldung verfügbar.
+  notConfigured: Die Anmeldung ist auf diesem Server nicht eingerichtet. Setzen Sie OVR_OIDC_ISSUER und OVR_OIDC_CLIENT_ID, um sie zu aktivieren.
+  noOrgTitle: Sie sind kein Mitglied einer Organisation
+  noOrgBody: Bitten Sie einen Organisationsadministrator, Sie hinzuzufügen, oder erstellen Sie Ihre eigene.
+  createOrg: Organisation erstellen
+
+registries:
+  vagrant: Vagrant
+  title: Vagrant-Box-Registries
+  create: Box-Registry erstellen
+  welcomeTitle: Willkommen bei Vagrant
+  welcomeBody: Sie können jetzt Vagrant-Boxen erstellen und sie ganz einfach in Ihrer Organisation teilen. Erstellen Sie zunächst eine Box-Registry für Ihre Boxen.
+  new:
+    breadcrumb: Registry erstellen
+    title: Box-Registry erstellen
+    intro: Eine Box-Registry speichert Vagrant-Boxen. Sie dient als Namensraum, wenn Boxen in der CLI und in Vagrantfiles angegeben werden.
+    nameLabel: Name der Box-Registry
+    nameHint: Muss eindeutig und 3–40 Zeichen lang sein. Darf Ziffern, Bindestriche und Kleinbuchstaben enthalten.
+    descHint: Die Kurzbeschreibung beschreibt die Registry.
+
+registry:
+  newBox: Neue Box
+  deactivatedTitle: Diese Registry ist deaktiviert
+  deactivatedBody: Ihre Boxen sind für alle außerhalb des Projekts verborgen, bis sie wieder aktiviert wird.
+  boxes: Boxen
+  noBoxes: Noch keine Boxen
+  createBox: Box erstellen
+  noBoxesBody: Erstellen Sie hier eine Box oder veröffentlichen Sie eine mit <code>vagrant cloud publish {{registry}}/NAME ...</code>
+  box: Box
+  visibility: Sichtbarkeit
+  updated: Aktualisiert
+  settings: Einstellungen
+  activateTitle: Registry aktivieren
+  deactivateTitle: Registry deaktivieren
+  activationHint: Eine deaktivierte Registry und ihre Boxen sind für Personen außerhalb dieses Projekts verborgen.
+  activate: Aktivieren
+  deactivate: Deaktivieren
+  deleteTitle: Registry löschen
+  deleteHint: Löscht alle Boxen, Versionen und hochgeladenen Dateien darin. Dies kann nicht rückgängig gemacht werden.
+  deleteConfirm: "{{name}} löschen?"
+  deleteBody: Alle Boxen in <b>{{name}}</b> und ihre Dateien werden endgültig gelöscht.
+  newBoxDialog:
+    title: Neue Box
+    create: Box erstellen
+    referencedAs: Wird als {{registry}}/{{name}} angegeben
+
+manageBox:
+  publicPage: Öffentliche Seite
+  newVersion: Neue Version
+  noVersions: Noch keine Versionen
+  createVersion: Version erstellen
+  noVersionsBody: Fügen Sie eine Version hinzu, dann einen Provider mit einer Box-Datei, und veröffentlichen Sie sie.
+  descHint: Markdown wird unterstützt. Wird auf der öffentlichen Box-Seite angezeigt.
+  deleteTitle: Box löschen
+  deleteHint: Löscht alle Versionen und hochgeladenen Dateien. Dies kann nicht rückgängig gemacht werden.
+  deleteConfirm: "{{name}} löschen?"
+  deleteBody: Alle Versionen dieser Box und ihre Dateien werden endgültig gelöscht. Vagrantfiles, die sie angeben, funktionieren dann nicht mehr.
+  newVersionDialog:
+    title: Neue Version
+    create: Version erstellen
+    hint: Durch Punkte getrennte Zahlen, z. B. 1.2.0 oder 2026.12.11
+
+manageVersion:
+  release: Veröffentlichen
+  revokeConfirm: "{{name}} widerrufen?"
+  revokeBody: Widerrufene Versionen werden Vagrant nicht mehr angeboten. Maschinen, die sie bereits nutzen, laufen weiter.
+  deleteConfirm: Version {{name}} löschen?
+  deleteBody: Die Version, ihre Provider und hochgeladenen Dateien werden endgültig gelöscht.
+  created: Erstellt <time/>
+  notReleasedTitle: Noch nicht veröffentlicht
+  notReleasedBody: Nur Mitglieder dieses Projekts sehen diese Version. Fügen Sie mindestens einen Provider mit einer Box-Datei hinzu und veröffentlichen Sie sie dann.
+  addProvider: Provider hinzufügen
+  noProviders: Noch keine Provider
+  addAProvider: Einen Provider hinzufügen
+  noProvidersBody: Ein Provider ist eine Box-Datei für einen Hypervisor (virtualbox, libvirt, ...) und eine Architektur.
+  removeProvider: Provider entfernen
+  removeProviderConfirm: "{{name}} entfernen?"
+  removeProviderBody: Alle Architekturen dieses Providers und ihre Dateien werden gelöscht.
+  descriptionLabel: Versionsbeschreibung
+  arch:
+    external: "Externe URL: {{url}}"
+    uploaded: Hochgeladen ({{size}})
+    noFile: Noch keine Box-Datei
+    replace: Datei ersetzen
+    upload: Hochladen
+    makeDefault: Als Standard festlegen
+    removeConfirm: "{{provider}} {{arch}} entfernen?"
+    removeBody: Die Architektur und ihre hochgeladene Datei werden gelöscht.
+  addDialog:
+    title: Provider hinzufügen
+    provider: Provider
+    architecture: Architektur
+    defaultArch: Standardarchitektur für diesen Provider
+    uploadFile: .box-Datei hochladen
+    externalURL: Externe URL
+    urlPlaceholder: https://example.com/my.box
+    checksum: Prüfsumme
+    checksumValue: Wert
+    checksumNone: keine
+
+members:
+  title: Mitglieder
+  intro: Personen in <b>{{org}}</b> und ihre Rollen. Mitwirkende können Boxen veröffentlichen; Administratoren verwalten außerdem Registries, Projekte und Dienstprinzipale.
+  addLabel: Mitglied hinzufügen
+  addHint: Die Person muss sich einmal angemeldet haben.
+  emailPlaceholder: name@example.com
+  email: E-Mail
+  role: Rolle
+  removeConfirm: "{{email}} entfernen?"
+  removeBody: Die Person verliert den Zugriff auf die Registries und privaten Boxen dieser Organisation.
+
+roles:
+  owner: Inhaber
+  admin: Administrator
+  contributor: Mitwirkender
+  viewer: Betrachter
+
+projects:
+  title: Projekte
+  intro: Projekte gruppieren Registries innerhalb einer Organisation.
+  new: Neues Projekt
+  id: ID
+  deleteConfirm: "{{name}} löschen?"
+  deleteBody: Das Projekt darf keine Registries enthalten.
+
+servicePrincipals:
+  title: Dienstprinzipale
+  adminsOnly: Nur für Administratoren
+  adminsOnlyBody: Bitten Sie einen Organisationsadministrator, Zugangsdaten für die Automatisierung zu erstellen.
+  intro: Zugangsdaten für CI und die <code>vagrant</code>-CLI. Vagrant tauscht sie unter <code>/oauth2/token</code> gegen ein Token.
+  new: Neuer Dienstprinzipal
+  none: Keine Dienstprinzipale
+  scopeProject: Projekt {{name}}
+  scopeOrg: gesamte Organisation
+  nameHint: 3–40 Kleinbuchstaben, Ziffern und Bindestriche, z. B. packer-ci
+  role: Rolle
+  scope: Geltungsbereich
+  wholeOrg: Gesamte Organisation
+  projectOption: Projekt {{name}}
+  newKey: Neuer Schlüssel
+  deleteConfirm: "{{name}} löschen?"
+  deleteBody: Alle seine Schlüssel funktionieren sofort nicht mehr.
+  keyLine: Client-ID <code>{{id}}</code> · erstellt <time/>
+  revokeConfirm: Diesen Schlüssel widerrufen?
+  revokeBody: Alles, was ihn verwendet, funktioniert sofort nicht mehr.
+  credentials:
+    title: Speichern Sie diese Zugangsdaten
+    warnTitle: Das Client-Secret wird nur einmal angezeigt
+    warnBody: Speichern Sie es jetzt im Secret-Speicher Ihrer CI.
+    comment: "für die HCP API: Organisation {{org}}, Projekt {{project}}"
+    done: Fertig
+
+newOrg:
+  title: Neue Organisation
+  intro: Sie werden ihr Inhaber. Ein <code>default-project</code> wird mit ihr erstellt.
+  create: Organisation erstellen

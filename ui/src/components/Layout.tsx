@@ -3,6 +3,7 @@ import { BookOpen, ChevronDown, ChevronLeft, ChevronsLeft, ChevronsRight, Folder
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { request } from '@/lib/api'
+import { languages, locale, setLanguage, t } from '@/lib/i18n'
 import { useSession } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { NavItem } from './ui'
@@ -99,14 +100,14 @@ function ContextPicker() {
                     nav('/registries')
                   }}
                 >
-                  <span className="pl-2 text-zinc-600">Switch to this organization</span>
+                  <span className="pl-2 text-zinc-600">{t('nav.switchOrg')}</span>
                 </MenuItem>
               )}
             </div>
           ))}
           <div className="my-1 border-t border-zinc-200" />
-          <MenuItem to="/settings/projects" onClick={close}>Manage projects</MenuItem>
-          <MenuItem to="/organizations/new" onClick={close}>New organization</MenuItem>
+          <MenuItem to="/settings/projects" onClick={close}>{t('nav.manageProjects')}</MenuItem>
+          <MenuItem to="/organizations/new" onClick={close}>{t('nav.newOrg')}</MenuItem>
         </>
       )}
     </Menu>
@@ -120,7 +121,7 @@ function UserMenu() {
     if (!s.me?.login_enabled) return null
     return (
       <a href={s.loginURL()} className="flex h-9 items-center gap-1.5 rounded-md bg-brand-500 px-3 text-sm font-medium text-white hover:bg-brand-600">
-        <LogIn className="size-4" /> Sign in
+        <LogIn className="size-4" /> {t('nav.signIn')}
       </a>
     )
   }
@@ -133,7 +134,7 @@ function UserMenu() {
             <div className="text-xs text-zinc-500">{s.me?.user?.email}</div>
           </div>
           <MenuItem to="/settings/members" onClick={close}>
-            <Settings className="size-4" /> Organization settings
+            <Settings className="size-4" /> {t('nav.orgSettings')}
           </MenuItem>
           <MenuItem
             onClick={async () => {
@@ -145,7 +146,7 @@ function UserMenu() {
               window.location.assign('/vagrant/discover')
             }}
           >
-            <LogOut className="size-4" /> Sign out
+            <LogOut className="size-4" /> {t('nav.signOut')}
           </MenuItem>
         </>
       )}
@@ -156,9 +157,9 @@ function UserMenu() {
 function TopBar() {
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-4 bg-ink px-5 text-white">
-      <Link to="/" className="flex items-center gap-2.5" aria-label="Home">
+      <Link to="/" className="flex items-center gap-2.5" aria-label={t('nav.home')}>
         <Logo className="size-8" />
-        <span className="hidden text-[15px] font-semibold sm:inline">Open Vagrant Registry</span>
+        <span className="hidden text-[15px] font-semibold sm:inline">{t('app.name')}</span>
       </Link>
       <ContextPicker />
       <div className="ml-auto flex items-center gap-2">
@@ -166,10 +167,10 @@ function TopBar() {
           {(close) => (
             <>
               <MenuItem href={`${REPO_URL}#readme`} onClick={close}>
-                <BookOpen className="size-4" /> Documentation
+                <BookOpen className="size-4" /> {t('nav.docs')}
               </MenuItem>
-              <MenuItem href={`${REPO_URL}/blob/main/docs/api.md`} onClick={close}>API reference</MenuItem>
-              <MenuItem href={`${REPO_URL}/issues`} onClick={close}>Report an issue</MenuItem>
+              <MenuItem href={`${REPO_URL}/blob/main/docs/api.md`} onClick={close}>{t('nav.apiReference')}</MenuItem>
+              <MenuItem href={`${REPO_URL}/issues`} onClick={close}>{t('nav.reportIssue')}</MenuItem>
             </>
           )}
         </Menu>
@@ -183,9 +184,23 @@ function Footer() {
   return (
     <footer className="border-t border-zinc-200 py-6 text-center text-sm text-zinc-500">
       <a className="underline-offset-4 hover:underline" href={REPO_URL} target="_blank" rel="noreferrer">
-        Open Vagrant Registry
+        {t('app.name')}
       </a>{' '}
-      · compatible with the HCP Vagrant Box Registry API (2022-09-30) and the Vagrant CLI
+      · {t('app.footer')}
+      {languages.length > 1 && (
+        <select
+          value={locale}
+          onChange={(e) => setLanguage(e.target.value)}
+          aria-label={t('app.language')}
+          className="ml-4 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-sm text-zinc-600"
+        >
+          {languages.map(([code, name]) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+        </select>
+      )}
     </footer>
   )
 }
@@ -203,7 +218,7 @@ export function Shell({ sidebar, children }: { sidebar?: ReactNode; children: Re
             <button
               onClick={() => setCollapsed((c) => !c)}
               className="absolute top-5 -right-4 z-10 rounded-md border border-zinc-200 bg-white p-1 text-zinc-500 shadow-sm hover:text-zinc-900"
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={collapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
             >
               {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}
             </button>
@@ -238,8 +253,8 @@ function SignUpCard() {
       href={s.loginURL('/registries')}
       className="mt-6 block rounded-lg bg-gradient-to-br from-zinc-900 via-zinc-800 to-brand-700 p-5 text-white shadow"
     >
-      <div className="text-lg leading-snug font-semibold">Share your box environment with your team</div>
-      <div className="mt-3 font-medium">Sign in to publish boxes →</div>
+      <div className="text-lg leading-snug font-semibold">{t('nav.signUpTitle')}</div>
+      <div className="mt-3 font-medium">{t('nav.signUpAction')}</div>
     </a>
   )
 }
@@ -249,10 +264,10 @@ export function DiscoverSidebar() {
   const s = useSession()
   return (
     <>
-      {s.me?.user && <BackLink to="/registries">Back to registries</BackLink>}
-      <SidebarHeading>Public registry</SidebarHeading>
+      {s.me?.user && <BackLink to="/registries">{t('nav.backToRegistries')}</BackLink>}
+      <SidebarHeading>{t('nav.publicRegistry')}</SidebarHeading>
       <NavItem to="/vagrant/discover" active={loc.pathname === '/vagrant/discover'}>
-        Discover public boxes
+        {t('nav.discoverPublic')}
       </NavItem>
       <SignUpCard />
     </>
@@ -264,15 +279,15 @@ export function BoxSidebar({ registry, box }: { registry: string; box: string })
   const base = `/vagrant/discover/${registry}/${box}`
   return (
     <>
-      <BackLink to="/vagrant/discover">Back to discover boxes</BackLink>
+      <BackLink to="/vagrant/discover">{t('nav.backToDiscover')}</BackLink>
       <SidebarHeading>
         {registry}/{box}
       </SidebarHeading>
       <NavItem to={base} active={loc.pathname === base}>
-        Overview
+        {t('nav.overview')}
       </NavItem>
       <NavItem to={`${base}/versions`} active={loc.pathname.startsWith(`${base}/versions`)}>
-        Versions
+        {t('common.versions')}
       </NavItem>
       <SignUpCard />
     </>
@@ -285,23 +300,23 @@ export function ProjectSidebar() {
   const p = loc.pathname
   return (
     <>
-      <SidebarHeading>{s.project?.name ?? 'Project'}</SidebarHeading>
+      <SidebarHeading>{s.project?.name ?? t('nav.project')}</SidebarHeading>
       <NavItem to="/registries" active={p === '/registries' || (p.startsWith('/registries/') && !p.startsWith('/registries/new'))}>
-        Registries
+        {t('nav.registries')}
       </NavItem>
-      <SidebarHeading>Organization</SidebarHeading>
+      <SidebarHeading>{t('nav.organization')}</SidebarHeading>
       <NavItem to="/settings/members" active={p === '/settings/members'}>
-        Members
+        {t('nav.members')}
       </NavItem>
       <NavItem to="/settings/projects" active={p === '/settings/projects'}>
-        Projects
+        {t('nav.projects')}
       </NavItem>
       <NavItem to="/settings/service-principals" active={p === '/settings/service-principals'}>
-        Service principals
+        {t('nav.servicePrincipals')}
       </NavItem>
-      <SidebarHeading>Public</SidebarHeading>
+      <SidebarHeading>{t('nav.public')}</SidebarHeading>
       <NavItem to="/vagrant/discover" active={p.startsWith('/vagrant/discover')}>
-        Discover public boxes
+        {t('nav.discoverPublic')}
       </NavItem>
     </>
   )

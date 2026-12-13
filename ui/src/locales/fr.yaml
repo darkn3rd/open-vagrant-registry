@@ -1,0 +1,301 @@
+# Français. Keys left out fall back to en.yaml.
+
+meta:
+  name: Français
+
+app:
+  name: Open Vagrant Registry
+  footer: compatible avec l'API HCP Vagrant Box Registry (2022-09-30) et la CLI Vagrant
+  language: Langue
+  pageNotFound: Page introuvable
+
+common:
+  add: Ajouter
+  cancel: Annuler
+  close: Fermer
+  copy: Copier dans le presse-papiers
+  create: Créer
+  created: Créée
+  current: actuel
+  default: par défaut
+  delete: Supprimer
+  description: Description
+  downloads: Téléchargements
+  markdown: Le Markdown est pris en charge.
+  name: Nom
+  nameHint: 3 à 40 lettres minuscules, chiffres et tirets.
+  next: Suivant
+  noAccess: Elle n'existe pas ou vous n'y avez pas accès.
+  notFound: Introuvable
+  optional: (Facultatif)
+  previous: Précédent
+  private: privée
+  privateCheckbox: "Privée : seuls les membres de ce projet peuvent la voir et la télécharger"
+  providers: Fournisseurs
+  public: publique
+  remove: Retirer
+  revoke: Révoquer
+  save: Enregistrer
+  saved: Enregistré
+  shortDescription: Description courte
+  somethingWrong: Une erreur s'est produite
+  status: État
+  version: Version
+  versions: Versions
+  you: vous
+
+time:
+  justNow: à l'instant
+
+errors:
+  uploadFailed: échec de l'envoi
+  uploadNetwork: erreur réseau pendant l'envoi
+
+state:
+  version:
+    ACTIVE: Publiée
+    REVOKED: Révoquée
+    UNRELEASED: Non publiée
+  box:
+    AVAILABLE: Disponible
+    NO_VERSIONS: Aucune version
+    NO_RELEASED_VERSIONS: Rien de publié
+    NO_PROVIDERS: Aucun fournisseur
+    INACTIVE_OR_UNSPECIFIED: Inactive
+  registry:
+    active: Actif
+    deactivated: Désactivé
+
+nav:
+  home: Accueil
+  signIn: Se connecter
+  signOut: Se déconnecter
+  orgSettings: Paramètres de l'organisation
+  switchOrg: Passer à cette organisation
+  manageProjects: Gérer les projets
+  newOrg: Nouvelle organisation
+  docs: Documentation
+  apiReference: Référence de l'API
+  reportIssue: Signaler un problème
+  expandSidebar: Déplier la barre latérale
+  collapseSidebar: Replier la barre latérale
+  backToRegistries: Retour aux registres
+  backToDiscover: Retour aux box
+  publicRegistry: Registre public
+  discoverPublic: Découvrir les box publiques
+  overview: Aperçu
+  project: Projet
+  registries: Registres
+  organization: Organisation
+  members: Membres
+  projects: Projets
+  servicePrincipals: Comptes de service
+  public: Public
+  signUpTitle: Partagez votre environnement de box avec votre équipe
+  signUpAction: Connectez-vous pour publier des box →
+
+discover:
+  title: Découvrir des box Vagrant
+  filters: Filtres
+  architectures: Architectures
+  search: Rechercher...
+  searchLabel: Rechercher des box
+  sortLabel: Tri
+  sortValue: "Tri : {{label}}"
+  sort:
+    downloads: Les plus téléchargées
+    updated: Mises à jour récemment
+    newest: Les plus récentes
+    name: Nom
+  providerChip: "Fournisseur : {{value}}"
+  archChip: "Architecture : {{value}}"
+  clearFilters: Effacer tous les filtres
+  removeFilter: Retirer le filtre
+  empty: Aucune box trouvée
+  emptyFiltered: Essayez une autre recherche ou effacez les filtres.
+  emptyNone: Aucune box publique n'a encore été publiée.
+  boxName: Nom de la box
+  latestVersion: Dernière version
+  latestRelease: Dernière publication
+
+box:
+  discoverBoxes: Découvrir des box
+  notFound: Box introuvable
+  maybePrivate: Cette box est peut-être privée. <link>Connectez-vous</link> pour la voir.
+  lastReleased: Dernière publication
+  latestVersion: Dernière version
+  createdOn: Créée le <time/>
+  noRelease: Aucune version n'a encore été publiée.
+  noVersions: Aucune version
+  versionCreated: Cette version a été créée <time/>
+  noProviders: Aucun fournisseur pour l'instant.
+  external: Hébergée ailleurs ({{url}})
+  hosted: Hébergée sur ce registre ({{size}})
+  noFile: Aucun fichier box envoyé
+  download: Télécharger
+  howTo:
+    title: Utiliser cette box avec Vagrant
+    step: Étape {{n}}
+    point: Indiquez ce registre à Vagrant
+    init: "Option 1 : créez un Vagrantfile et initialisez la box"
+    vagrantfile: "Option 2 : ouvrez le Vagrantfile et remplacez son contenu par ceci"
+    up: Démarrez votre machine virtuelle
+
+auth:
+  signInTitle: Connectez-vous pour gérer les registres
+  signInBody: Les registres, les box et les paramètres sont disponibles une fois connecté.
+  notConfigured: La connexion n'est pas configurée sur ce serveur. Définissez OVR_OIDC_ISSUER et OVR_OIDC_CLIENT_ID pour l'activer.
+  noOrgTitle: Vous n'êtes membre d'aucune organisation
+  noOrgBody: Demandez à un administrateur de vous ajouter, ou créez la vôtre.
+  createOrg: Créer une organisation
+
+registries:
+  vagrant: Vagrant
+  title: Registres de box Vagrant
+  create: Créer un registre de box
+  welcomeTitle: Bienvenue dans Vagrant
+  welcomeBody: Vous pouvez maintenant créer des box Vagrant et les partager facilement avec votre organisation. Pour commencer, créez un registre de box pour les contenir.
+  new:
+    breadcrumb: Créer un registre
+    title: Créer un registre de box
+    intro: Un registre de box stocke des box Vagrant. Il sert d'espace de noms pour désigner les box dans la CLI et dans les Vagrantfiles.
+    nameLabel: Nom du registre de box
+    nameHint: Doit être unique et faire de 3 à 40 caractères. Peut contenir des chiffres, des tirets et des lettres minuscules.
+    descHint: La description courte sert à décrire le registre.
+
+registry:
+  newBox: Nouvelle box
+  deactivatedTitle: Ce registre est désactivé
+  deactivatedBody: Ses box sont masquées pour tous en dehors du projet jusqu'à sa réactivation.
+  boxes: Box
+  noBoxes: Aucune box pour l'instant
+  createBox: Créer une box
+  noBoxesBody: Créez une box ici, ou publiez-en une avec <code>vagrant cloud publish {{registry}}/NAME ...</code>
+  box: Box
+  visibility: Visibilité
+  updated: Mise à jour
+  settings: Paramètres
+  activateTitle: Activer le registre
+  deactivateTitle: Désactiver le registre
+  activationHint: Un registre désactivé et ses box sont masqués pour les personnes extérieures à ce projet.
+  activate: Activer
+  deactivate: Désactiver
+  deleteTitle: Supprimer le registre
+  deleteHint: Supprime chaque box, version et fichier envoyé qu'il contient. Action irréversible.
+  deleteConfirm: Supprimer {{name}} ?
+  deleteBody: Toutes les box de <b>{{name}}</b> et leurs fichiers seront supprimés définitivement.
+  newBoxDialog:
+    title: Nouvelle box
+    create: Créer la box
+    referencedAs: Désignée par {{registry}}/{{name}}
+
+manageBox:
+  publicPage: Page publique
+  newVersion: Nouvelle version
+  noVersions: Aucune version pour l'instant
+  createVersion: Créer une version
+  noVersionsBody: Ajoutez une version, puis un fournisseur avec un fichier box, puis publiez-la.
+  descHint: Le Markdown est pris en charge. Affichée sur la page publique de la box.
+  deleteTitle: Supprimer la box
+  deleteHint: Supprime toutes les versions et les fichiers envoyés. Action irréversible.
+  deleteConfirm: Supprimer {{name}} ?
+  deleteBody: Toutes les versions de cette box et leurs fichiers seront supprimés définitivement. Les Vagrantfiles qui la désignent cesseront de fonctionner.
+  newVersionDialog:
+    title: Nouvelle version
+    create: Créer la version
+    hint: Des nombres séparés par des points, par ex. 1.2.0 ou 2026.12.11
+
+manageVersion:
+  release: Publier
+  revokeConfirm: Révoquer {{name}} ?
+  revokeBody: Les versions révoquées ne sont plus proposées à Vagrant. Les machines qui l'utilisent déjà continuent de fonctionner.
+  deleteConfirm: Supprimer la version {{name}} ?
+  deleteBody: La version, ses fournisseurs et les fichiers envoyés seront supprimés définitivement.
+  created: Créée <time/>
+  notReleasedTitle: Pas encore publiée
+  notReleasedBody: Seuls les membres de ce projet voient cette version. Ajoutez au moins un fournisseur avec un fichier box, puis publiez-la.
+  addProvider: Ajouter un fournisseur
+  noProviders: Aucun fournisseur pour l'instant
+  addAProvider: Ajouter un fournisseur
+  noProvidersBody: Un fournisseur est un fichier box pour un hyperviseur (virtualbox, libvirt, ...) et une architecture.
+  removeProvider: Retirer le fournisseur
+  removeProviderConfirm: Retirer {{name}} ?
+  removeProviderBody: Toutes les architectures de ce fournisseur et leurs fichiers seront supprimées.
+  descriptionLabel: Description de la version
+  arch:
+    external: "URL externe : {{url}}"
+    uploaded: Envoyé ({{size}})
+    noFile: Pas encore de fichier box
+    replace: Remplacer le fichier
+    upload: Envoyer
+    makeDefault: Définir par défaut
+    removeConfirm: Retirer {{provider}} {{arch}} ?
+    removeBody: L'architecture et son fichier envoyé seront supprimés.
+  addDialog:
+    title: Ajouter un fournisseur
+    provider: Fournisseur
+    architecture: Architecture
+    defaultArch: Architecture par défaut pour ce fournisseur
+    uploadFile: Envoyer un fichier .box
+    externalURL: URL externe
+    urlPlaceholder: https://example.com/my.box
+    checksum: Somme de contrôle
+    checksumValue: Valeur
+    checksumNone: aucune
+
+members:
+  title: Membres
+  intro: Les personnes de <b>{{org}}</b> et leurs rôles. Les contributeurs peuvent publier des box ; les administrateurs gèrent aussi les registres, les projets et les comptes de service.
+  addLabel: Ajouter un membre
+  addHint: La personne doit s'être connectée au moins une fois.
+  emailPlaceholder: nom@example.com
+  email: E-mail
+  role: Rôle
+  removeConfirm: Retirer {{email}} ?
+  removeBody: La personne perd l'accès aux registres et aux box privées de cette organisation.
+
+roles:
+  owner: propriétaire
+  admin: administrateur
+  contributor: contributeur
+  viewer: lecteur
+
+projects:
+  title: Projets
+  intro: Les projets regroupent des registres au sein d'une organisation.
+  new: Nouveau projet
+  id: ID
+  deleteConfirm: Supprimer {{name}} ?
+  deleteBody: Le projet ne doit contenir aucun registre.
+
+servicePrincipals:
+  title: Comptes de service
+  adminsOnly: Réservé aux administrateurs
+  adminsOnlyBody: Demandez à un administrateur de l'organisation de créer des identifiants pour l'automatisation.
+  intro: Des identifiants pour la CI et la CLI <code>vagrant</code>. Vagrant les échange contre un jeton sur <code>/oauth2/token</code>.
+  new: Nouveau compte de service
+  none: Aucun compte de service
+  scopeProject: projet {{name}}
+  scopeOrg: toute l'organisation
+  nameHint: 3 à 40 lettres minuscules, chiffres et tirets, par ex. packer-ci
+  role: Rôle
+  scope: Portée
+  wholeOrg: Toute l'organisation
+  projectOption: Projet {{name}}
+  newKey: Nouvelle clé
+  deleteConfirm: Supprimer {{name}} ?
+  deleteBody: Toutes ses clés cessent de fonctionner immédiatement.
+  keyLine: ID client <code>{{id}}</code> · créée <time/>
+  revokeConfirm: Révoquer cette clé ?
+  revokeBody: Tout ce qui l'utilise cesse de fonctionner immédiatement.
+  credentials:
+    title: Enregistrez ces identifiants
+    warnTitle: Le secret client n'est affiché qu'une fois
+    warnBody: Enregistrez-le dès maintenant dans le coffre de secrets de votre CI.
+    comment: "pour l'API HCP : organisation {{org}}, projet {{project}}"
+    done: Terminé
+
+newOrg:
+  title: Nouvelle organisation
+  intro: Vous en devenez le propriétaire. Un <code>default-project</code> est créé avec elle.
+  create: Créer l'organisation

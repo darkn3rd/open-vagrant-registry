@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { Shell } from '@/components/Layout'
 import { EmptyState, Spinner } from '@/components/ui'
+import { t } from '@/lib/i18n'
 import { useSession } from '@/lib/session'
 import { BoxOverview, BoxVersions, VersionDetail } from '@/pages/Box'
 import Discover from '@/pages/Discover'
@@ -47,7 +48,7 @@ export default function App() {
         path="*"
         element={
           <Shell>
-            <EmptyState title="Page not found" />
+            <EmptyState title={t('app.pageNotFound')} />
           </Shell>
         }
       />

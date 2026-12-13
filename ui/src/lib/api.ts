@@ -1,6 +1,8 @@
 // Typed client for the HCP 2022-09-30 API (/vagrant/2022-09-30) and this
 // server's management API (/ovr/v1).
 
+import { t } from './i18n'
+
 export const HCP = '/vagrant/2022-09-30'
 export const MGMT = '/ovr/v1'
 
@@ -291,8 +293,8 @@ export function uploadFile(url: string, file: File, onProgress: (fraction: numbe
     const xhr = new XMLHttpRequest()
     xhr.open('PUT', target)
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total)
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new ApiError(xhr.status, xhr.responseText || 'upload failed')))
-    xhr.onerror = () => reject(new ApiError(0, 'network error during upload'))
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new ApiError(xhr.status, xhr.responseText || t('errors.uploadFailed'))))
+    xhr.onerror = () => reject(new ApiError(0, t('errors.uploadNetwork')))
     xhr.send(file)
   })
 }

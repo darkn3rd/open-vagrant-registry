@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom'
 import { BoxSidebar, Shell } from '@/components/Layout'
 import { Badge, Breadcrumbs, Card, CodeBlock, EmptyState, ErrorState, SectionTitle, Spinner, Table, Td, Th, TimeAgo, VersionStateBadge } from '@/components/ui'
 import { ApiError, hcp, type Box, type Provider, type Version } from '@/lib/api'
+import { t, Text } from '@/lib/i18n'
 import { useSession } from '@/lib/session'
 import { formatBytes, formatNumber, fullDate } from '@/lib/utils'
 
@@ -15,7 +16,7 @@ export function boxFileURL(reg: string, box: string, version: string, provider: 
 
 export function ProviderList({ reg, box, version }: { reg: string; box: string; version: Version }) {
   const providers: Provider[] = version.providers ?? []
-  if (providers.length === 0) return <p className="text-sm text-zinc-500">No providers yet.</p>
+  if (providers.length === 0) return <p className="text-sm text-zinc-500">{t('box.noProviders')}</p>
   return (
     <div className="divide-y divide-zinc-200 border-b border-zinc-200">
       {providers.map((p) => (
@@ -27,17 +28,17 @@ export function ProviderList({ reg, box, version }: { reg: string; box: string; 
               <div key={a.architecture_type} className="flex items-center gap-4 border-t border-zinc-100 py-2.5 pl-4 first:border-t-0">
                 <div className="flex w-36 shrink-0 items-center gap-2">
                   <span>{a.architecture_type}</span>
-                  {a.default && <Badge className="py-0 text-xs">default</Badge>}
+                  {a.default && <Badge className="py-0 text-xs">{t('common.default')}</Badge>}
                 </div>
                 <div className="min-w-0 flex-1 text-sm break-all text-zinc-700">
-                  {external ? `Externally hosted (${external})` : Number(a.box_data?.size) > 0 ? `Hosted on this registry (${formatBytes(a.box_data?.size)})` : <span className="text-zinc-400">No box file uploaded</span>}
+                  {external ? t('box.external', { url: external }) : Number(a.box_data?.size) > 0 ? t('box.hosted', { size: formatBytes(a.box_data?.size) }) : <span className="text-zinc-400">{t('box.noFile')}</span>}
                 </div>
                 {(external || Number(a.box_data?.size) > 0) && (
                   <a
                     href={boxFileURL(reg, box, version.name, p.name, a.architecture_type)}
                     className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-zinc-300 px-3 text-sm shadow-sm hover:bg-zinc-50"
                   >
-                    Download <Download className="size-4" />
+                    {t('box.download')} <Download className="size-4" />
                   </a>
                 )}
               </div>
@@ -54,17 +55,17 @@ export function HowToUse({ tag, version }: { tag: string; version?: string }) {
   const pin = version ? ` --box-version ${version}` : ''
   return (
     <Card className="p-6">
-      <h2 className="mb-4 text-xl font-semibold">How to use this box with Vagrant</h2>
-      <h3 className="mb-2 font-semibold">Step 1</h3>
-      <p className="mb-2 text-[15px] text-zinc-700">Point Vagrant at this registry</p>
+      <h2 className="mb-4 text-xl font-semibold">{t('box.howTo.title')}</h2>
+      <h3 className="mb-2 font-semibold">{t('box.howTo.step', { n: 1 })}</h3>
+      <p className="mb-2 text-[15px] text-zinc-700">{t('box.howTo.point')}</p>
       <CodeBlock code={`export VAGRANT_SERVER_URL=${server}`} />
-      <h3 className="mt-5 mb-2 font-semibold">Step 2</h3>
-      <p className="mb-2 text-[15px] text-zinc-700">Option 1: Create a Vagrantfile and initiate the box</p>
+      <h3 className="mt-5 mb-2 font-semibold">{t('box.howTo.step', { n: 2 })}</h3>
+      <p className="mb-2 text-[15px] text-zinc-700">{t('box.howTo.init')}</p>
       <CodeBlock code={`vagrant init ${tag}${pin}`} />
-      <p className="mt-4 mb-2 text-[15px] text-zinc-700">Option 2: Open the Vagrantfile and replace the contents with the following</p>
+      <p className="mt-4 mb-2 text-[15px] text-zinc-700">{t('box.howTo.vagrantfile')}</p>
       <CodeBlock code={`Vagrant.configure("2") do |config|\n  config.vm.box = "${tag}"${version ? `\n  config.vm.box_version = "${version}"` : ''}\nend`} />
-      <h3 className="mt-5 mb-2 font-semibold">Step 3</h3>
-      <p className="mb-2 text-[15px] text-zinc-700">Bring up your virtual machine</p>
+      <h3 className="mt-5 mb-2 font-semibold">{t('box.howTo.step', { n: 3 })}</h3>
+      <p className="mb-2 text-[15px] text-zinc-700">{t('box.howTo.up')}</p>
       <CodeBlock code="vagrant up" />
     </Card>
   )
@@ -81,13 +82,11 @@ function BoxFrame({ registry, box, error, children }: { registry: string; box: s
   let body = children
   if (error instanceof ApiError && (error.status === 404 || error.status === 401)) {
     body = (
-      <EmptyState title="Box not found">
+      <EmptyState title={t('box.notFound')}>
         {error.status === 401 && s.me?.login_enabled ? (
-          <>
-            This box may be private. <a className="text-brand-600 underline" href={s.loginURL()}>Sign in</a> to see it.
-          </>
+          <Text k="box.maybePrivate" components={{ link: <a className="text-brand-600 underline" href={s.loginURL()} /> }} />
         ) : (
-          'It does not exist or you do not have access to it.'
+          t('common.noAccess')
         )}
       </EmptyState>
     )
@@ -110,23 +109,23 @@ export function BoxOverview() {
     <BoxFrame registry={registry} box={box} error={q.error}>
       {b && (
         <>
-          <Breadcrumbs items={[{ label: 'Discover boxes', to: '/vagrant/discover' }, { label: registry }, { label: box }]} />
+          <Breadcrumbs items={[{ label: t('box.discoverBoxes'), to: '/vagrant/discover' }, { label: registry }, { label: box }]} />
           <h1 className="mb-8 flex items-center gap-3 text-4xl font-bold tracking-tight break-all">
-            {tag} {b.is_private && <Badge>private</Badge>}
+            {tag} {b.is_private && <Badge>{t('common.private')}</Badge>}
           </h1>
           <div className="grid gap-8 xl:grid-cols-[1fr_440px]">
             <div className="min-w-0">
-              <SectionTitle>Overview</SectionTitle>
+              <SectionTitle>{t('nav.overview')}</SectionTitle>
               <div className="mb-5 grid grid-cols-3 gap-4">
-                <Stat label="Downloads">{formatNumber(b.downloads)}</Stat>
-                <Stat label="Versions">{formatNumber(b.versions?.length ?? 0)}</Stat>
-                <Stat label="Last released">{b.summary?.latest_released_at ? <TimeAgo iso={b.summary.latest_released_at} /> : '—'}</Stat>
+                <Stat label={t('common.downloads')}>{formatNumber(b.downloads)}</Stat>
+                <Stat label={t('common.versions')}>{formatNumber(b.versions?.length ?? 0)}</Stat>
+                <Stat label={t('box.lastReleased')}>{b.summary?.latest_released_at ? <TimeAgo iso={b.summary.latest_released_at} /> : '—'}</Stat>
               </div>
               {b.short_description && <p className="text-zinc-800">{b.short_description}</p>}
               {b.description_html && <div className="prose-ovr text-zinc-800" dangerouslySetInnerHTML={{ __html: b.description_html }} />}
 
               <div className="mt-10">
-                <SectionTitle>Latest Version</SectionTitle>
+                <SectionTitle>{t('box.latestVersion')}</SectionTitle>
                 {latest ? (
                   <>
                     <div className="mb-3 flex items-center gap-2">
@@ -136,13 +135,13 @@ export function BoxOverview() {
                       <VersionStateBadge state={latest.state} />
                     </div>
                     <p className="mb-3 text-zinc-700">
-                      Created <span title={fullDate(latest.created_at)} className="underline decoration-dotted underline-offset-4">{fullDate(latest.created_at)}</span>
+                      <Text k="box.createdOn" components={{ time: <span title={fullDate(latest.created_at)} className="underline decoration-dotted underline-offset-4">{fullDate(latest.created_at)}</span> }} />
                     </p>
                     {latest.description_html && <div className="prose-ovr mb-3" dangerouslySetInnerHTML={{ __html: latest.description_html }} />}
                     <ProviderList reg={registry} box={box} version={latest} />
                   </>
                 ) : (
-                  <p className="text-zinc-500">No version has been released yet.</p>
+                  <p className="text-zinc-500">{t('box.noRelease')}</p>
                 )}
               </div>
             </div>
@@ -171,18 +170,18 @@ export function BoxVersions() {
   const versions = q.data?.box.versions ?? []
   return (
     <BoxFrame registry={registry} box={box} error={q.error}>
-      <Breadcrumbs items={[{ label: 'Discover boxes', to: '/vagrant/discover' }, { label: registry }, { label: box, to: `/vagrant/discover/${tag}` }, { label: 'Versions' }]} />
+      <Breadcrumbs items={[{ label: t('box.discoverBoxes'), to: '/vagrant/discover' }, { label: registry }, { label: box, to: `/vagrant/discover/${tag}` }, { label: t('common.versions') }]} />
       <h1 className="mb-8 text-4xl font-bold tracking-tight break-all">{tag}</h1>
       {versions.length === 0 ? (
-        <EmptyState title="No versions" />
+        <EmptyState title={t('box.noVersions')} />
       ) : (
         <Table>
           <thead>
             <tr>
-              <Th>Version</Th>
-              <Th>Status</Th>
-              <Th>Created</Th>
-              <Th>Providers</Th>
+              <Th>{t('common.version')}</Th>
+              <Th>{t('common.status')}</Th>
+              <Th>{t('common.created')}</Th>
+              <Th>{t('common.providers')}</Th>
             </tr>
           </thead>
           <tbody>
@@ -226,10 +225,10 @@ export function VersionDetail() {
         <>
           <Breadcrumbs
             items={[
-              { label: 'Discover boxes', to: '/vagrant/discover' },
+              { label: t('box.discoverBoxes'), to: '/vagrant/discover' },
               { label: registry },
               { label: box, to: `/vagrant/discover/${tag}` },
-              { label: 'Versions', to: `/vagrant/discover/${tag}/versions` },
+              { label: t('common.versions'), to: `/vagrant/discover/${tag}/versions` },
               { label: v.name },
             ]}
           />
@@ -238,12 +237,12 @@ export function VersionDetail() {
             <VersionStateBadge state={v.state} />
           </div>
           <p className="mb-4 text-sm text-zinc-600">
-            This version was created <TimeAgo iso={v.created_at} />
+            <Text k="box.versionCreated" components={{ time: <TimeAgo iso={v.created_at} /> }} />
           </p>
           {v.description_html && <div className="prose-ovr mb-6" dangerouslySetInnerHTML={{ __html: v.description_html }} />}
           <div className="grid gap-8 xl:grid-cols-[1fr_440px]">
             <div className="min-w-0">
-              <SectionTitle>Providers</SectionTitle>
+              <SectionTitle>{t('common.providers')}</SectionTitle>
               <ProviderList reg={registry} box={box} version={v} />
             </div>
             <div>
