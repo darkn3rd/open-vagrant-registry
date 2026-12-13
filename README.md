@@ -66,7 +66,7 @@ need no credentials to download. Pulls of private boxes use the same
 | `OVR_STORAGE_URL` | `./data/boxes` | a directory, or `s3://bucket?region=...`, `s3://bucket?endpoint=http://localhost:9000&use_path_style=true`, `azblob://container`, `gs://bucket` |
 | `OVR_STORAGE_PROXY` | `false` | send all transfers through this server instead of signed storage URLs |
 | `OVR_SIGNED_URL_TTL` | `1h` | lifetime of upload and download URLs |
-| `OVR_SECRET_KEY` | generated | signs proxied storage URLs; generated once and kept in the database when unset |
+| `OVR_SECRET_KEY` | generated | signs proxied storage URLs and the sign-in state cookie; when unset, generated once and kept unencrypted in the database |
 | `OVR_OIDC_ISSUER`, `OVR_OIDC_CLIENT_ID`, `OVR_OIDC_CLIENT_SECRET` | | OIDC sign-in; redirect URI is `OVR_PUBLIC_URL/auth/callback` |
 | `OVR_OIDC_SCOPES` | `openid profile email` | |
 | `OVR_BOOTSTRAP_ORG`, `OVR_BOOTSTRAP_PROJECT` | `default-org`, `default-project` | created on first start |

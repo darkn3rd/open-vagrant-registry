@@ -22,8 +22,8 @@ type Config struct {
 	// SignedURLTTL is how long upload and download URLs stay valid.
 	SignedURLTTL time.Duration
 
-	// SecretKey signs proxied storage URLs. When empty, a key is generated
-	// once and kept in the database.
+	// SecretKey signs proxied storage URLs and the OIDC login state cookie.
+	// When empty, a key is generated once and kept in the database.
 	SecretKey string
 
 	OIDC OIDC
